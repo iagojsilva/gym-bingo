@@ -22,7 +22,7 @@ export default function Landing({ error }: { error: string | null }) {
         as a <em>bingo</em> card.
       </h1>
       <p className="lede">
-        Connect Hevy and every set you log stamps a square. Play by week, month, two months or year. The empty
+        Connect Hevy and every set you log stamps a square. Play by year, two months, month or week. The empty
         squares give you a reason to go back.
       </p>
 

@@ -48,15 +48,15 @@ export interface Board {
 export type RangeKind = "week" | "month" | "2months" | "year";
 
 export const RANGES: { id: RangeKind; label: string }[] = [
-  { id: "week", label: "Week" },
-  { id: "month", label: "Month" },
-  { id: "2months", label: "2 months" },
   { id: "year", label: "Year" },
+  { id: "2months", label: "2 months" },
+  { id: "month", label: "Month" },
+  { id: "week", label: "Week" },
 ];
 
 export interface BoardOptions {
   unit: WeightUnit;
-  /** Which kind of period the boards cover. Default: week. */
+  /** Which kind of period the boards cover. Default: year. */
   range?: RangeKind;
   /** 0 = the current period, 1 = the one before, ... */
   offset?: number;
@@ -250,7 +250,7 @@ const RELATIVE: Record<RangeKind, [string, string]> = {
 };
 
 export function periodFor(opts: Pick<BoardOptions, "range" | "offset" | "now">): Period {
-  const kind = opts.range ?? "week";
+  const kind = opts.range ?? "year";
   const offset = Math.max(0, opts.offset ?? 0);
   const now = opts.now ?? new Date();
   const start = shiftPeriod(kind, startOfPeriod(kind, now), -offset);

@@ -88,7 +88,7 @@ test("alphabet board suggests library exercises for missing letters", () => {
 
 test("muscle board covers only the selected week", () => {
   const data = demoData(NOW);
-  const thisWeek = muscleBoard(data.workouts, data.templates, { unit: "kg", now: NOW });
+  const thisWeek = muscleBoard(data.workouts, data.templates, { unit: "kg", range: "week", now: NOW });
   assert.ok(thisWeek.filled > 0 && thisWeek.filled < 17, `filled=${thisWeek.filled}`);
   const neck = thisWeek.squares.find((s) => s.key === "neck")!;
   assert.equal(neck.done, false);
@@ -121,7 +121,8 @@ test("demo data produces lively but unfinished boards", () => {
   assert.equal(encodeBoard(boards.reps).length, 20);
 });
 
-test("periods: week, month, two-month block, year", () => {
+test("periods: year by default, then two-month block, month, week", () => {
+  assert.equal(periodFor({ now: NOW }).label, "This year");
   const wk = periodFor({ range: "week", now: NOW });
   assert.equal(wk.start.getDay(), 1, "weeks start on Monday");
   assert.equal(wk.start.getDate(), 14);

@@ -35,7 +35,7 @@ export default function BingoApp({
   refreshing?: boolean;
 }) {
   const [tab, setTab] = useState<BoardId>("reps");
-  const [range, setRange] = useState<RangeKind>("week");
+  const [range, setRange] = useState<RangeKind>("year");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);

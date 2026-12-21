@@ -7,7 +7,7 @@ Your Hevy training as a bingo card. Connect Hevy and every set you've ever logge
 - **Muscle Map**: every muscle group, with your best period ever.
 - **Gym Clock**: a workout started in every hour of the day.
 
-Every board can be played by **week** (default, Mon–Sun), **month**, **2 months** (Jan–Feb, Mar–Apr, …) or **year**, and you can step back through past periods. Only sets inside the chosen period stamp squares; hints use your whole history.
+Every board can be played by **year** (default), **2 months** (Jan–Feb, Mar–Apr, …), **month** or **week** (Mon–Sun), and you can step back through past periods. Only sets inside the chosen period stamp squares; hints use your whole history.
 
 Tap any square to see the set that earned it, or a concrete hint for filling it (e.g. "Try Lateral Raise 11 kg × 13"). Each board can be shared as an image that contains only which squares are filled.
 
