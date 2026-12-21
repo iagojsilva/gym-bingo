@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { describe, logEvent } from "@/lib/events.ts";
 import { HevyError, loadBingoData, refreshTokens } from "@/lib/hevy.ts";
 import { SESSION_COOKIE, openSession, sealSession, sessionCookieOptions } from "@/lib/session.ts";
 
@@ -18,17 +19,24 @@ export async function GET(request: Request) {
         expiresAt: Date.now() + t.expires_in * 1000,
       };
       jar.set(SESSION_COOKIE, await sealSession(session), sessionCookieOptions);
-    } catch {
+    } catch (e) {
+      await logEvent("refresh_error", { detail: describe(e), status: e instanceof HevyError ? e.status : undefined });
       jar.delete(SESSION_COOKIE);
       return Response.json({ error: "signed_out" }, { status: 401 });
     }
   }
 
   const force = new URL(request.url).searchParams.get("refresh") === "1";
+  const started = Date.now();
   try {
     const data = await loadBingoData(session, { force });
     return Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
+    await logEvent("data_error", {
+      detail: describe(e),
+      status: e instanceof HevyError ? e.status : undefined,
+      ms: Date.now() - started,
+    });
     if (e instanceof HevyError && e.status === 429) {
       return Response.json({ error: "busy" }, { status: 503 });
     }

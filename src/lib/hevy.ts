@@ -1,5 +1,6 @@
 import "server-only";
 import { store } from "./store.ts";
+import { logEvent } from "./events.ts";
 import type {
   BingoData,
   SetSummary,
@@ -262,12 +263,15 @@ async function sync(
   let rec = await store().get<UserRecord>(key);
 
   if (!rec) {
+    // A start with no "ok" or error after it means the function was cut off (e.g. a time limit).
+    await logEvent("first_sync_start");
     const [workouts, unit, tpl] = await Promise.all([
       fetchAllWorkouts(token),
       weightUnit(token),
       builtinTemplates(token),
     ]);
     rec = { workouts, weightUnit: unit, customTemplates: tpl.custom, syncedAt: now.toISOString() };
+    await logEvent("first_sync_ok", { ms: Date.now() - now.getTime(), detail: `${workouts.length} workouts` });
   } else if (
     (opts.force && now.getTime() - new Date(rec.syncedAt).getTime() > FORCE_MIN_MS) ||
     now.getTime() - new Date(rec.syncedAt).getTime() > RESYNC_AFTER_MS

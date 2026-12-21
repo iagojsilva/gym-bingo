@@ -49,3 +49,12 @@ Put the client ID and secret in `.env.local`, plus a `SESSION_SECRET` of 32+ ran
 ## Deploy
 
 The live site is on Vercel and deploys automatically on every push to `main`. Any Node host works. Set the same environment variables, set `APP_URL` to the public URL, and add `<APP_URL>/api/auth/callback` as a redirect URI in the Hevy developer portal.
+
+### Event log
+
+Vercel's free plan keeps runtime logs for an hour, so the app also records sign-ins and failures in Upstash for two weeks (what happened and when; never workouts, names, user ids or tokens). To read it:
+
+```bash
+npx vercel env pull .env.production.local --environment=production
+npm run events
+```
