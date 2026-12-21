@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { BOARD_META, isBoardId } from "@/lib/bingo.ts";
 import { verdict } from "@/lib/verdict.ts";
+import { ghostStatus } from "@/lib/ghost.ts";
 
 // Share card. It receives which squares are filled (a string of 0s and 1s) and the small text under
 // each stamped square: an exercise name, a set count or a workout count. No dates or weights.
@@ -118,6 +119,12 @@ export async function GET(request: Request) {
                 }}
               >
                 <div style={{ display: "flex", position: "relative", lineHeight: 1 }}>{label}</div>
+                {!done && (
+                  // Empty squares are ghosts, as in the app.
+                  <div style={{ display: "flex", position: "absolute", ...(b === "clock" ? { top: 5, right: 7, fontSize: 20 } : { top: 8, right: 12, fontSize: b === "az" ? 24 : 28 }) }}>
+                    👻
+                  </div>
+                )}
                 {names && (
                   <div
                     style={{
@@ -127,7 +134,7 @@ export async function GET(request: Request) {
                       // A–Z has 7 rows, so its names stay on one line and end in "…".
                       ...(b === "az"
                         ? { fontSize: 20, whiteSpace: "nowrap", textOverflow: "ellipsis" }
-                        : { fontSize: nameFont(done ? names[i] : "ghosted"), wordBreak: "break-word" }),
+                        : { fontSize: nameFont(done ? names[i] : ghostStatus(b, label)), wordBreak: "break-word" }),
                       fontWeight: 700,
                       lineHeight: 1.2,
                       maxHeight: 54,
@@ -135,7 +142,7 @@ export async function GET(request: Request) {
                       opacity: done ? 0.88 : 1,
                     }}
                   >
-                    {done ? names[i] : "ghosted"}
+                    {done ? names[i] : ghostStatus(b, label)}
                   </div>
                 )}
               </div>

@@ -271,8 +271,9 @@ export default function BingoApp({
             ) : (
               <>
                 <b className="lime">
-                  {sq.label} · {sq.quip}
+                  👻 {sq.label} · {sq.quip}
                 </b>{" "}
+                {sq.sub && <i className="ghost-status">“{sq.sub}”</i>}{" "}
                 {sq.hint}
               </>
             )

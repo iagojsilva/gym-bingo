@@ -208,3 +208,18 @@ test("share card verdicts fit one line and stay the same for the same card", asy
   assert.match(verdict("reps", "1".repeat(20)), /^FULL CARD/);
   assert.match(verdict("clock", "0".repeat(24)), /Blank|Nothing/);
 });
+
+test("ghost statuses fit the smallest tile and stay put", async () => {
+  const { ghostStatus, GHOST_STATUSES, GHOST_MAX } = await import("./ghost.ts");
+  for (const s of GHOST_STATUSES) assert.ok(s.length <= GHOST_MAX, s);
+  assert.equal(ghostStatus("az", "Q"), ghostStatus("az", "Q"));
+  // Different squares get a mix of statuses, not all the same one.
+  const az = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((l) => ghostStatus("az", l));
+  assert.ok(new Set(az).size >= 8);
+  // Empty squares on real boards carry their status.
+  const data = demoData(NOW);
+  const boards = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
+  const empty = Object.values(boards).flatMap((b) => b.squares.filter((sq) => !sq.done));
+  assert.ok(empty.length > 0);
+  for (const sq of empty) assert.ok(GHOST_STATUSES.includes(sq.sub ?? ""), `${sq.label}: ${sq.sub}`);
+});

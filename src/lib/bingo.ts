@@ -1,3 +1,4 @@
+import { ghostStatus } from "./ghost.ts";
 import type {
   SetSummary,
   TemplateLite,
@@ -353,7 +354,7 @@ export function repBoard(workouts: WorkoutSummary[], opts: BoardOptions): Board 
     if (sq.done) continue;
     const n = Number(sq.label);
     sq.quip = REP_QUIPS[n] ?? "Rare air. Go get it.";
-    sq.sub = "ghosted";
+    sq.sub = ghostStatus("reps", sq.label);
     let best: Candidate | undefined;
     for (const c of recent) {
       const d = Math.abs(c.reps - n);
@@ -468,7 +469,7 @@ export function alphabetBoard(
       label: letter,
       done: false,
       count: 0,
-      sub: "ghosted",
+      sub: ghostStatus("az", letter),
       hint: mine.length
         ? `Your ${letter}: ${options.join(", ")}.`
         : options.length
@@ -599,7 +600,7 @@ export function muscleBoard(
       label,
       done: false,
       count: 0,
-      sub: "ghosted",
+      sub: ghostStatus("muscles", label),
       hint: ideas.length
         ? `${mine.length ? "Your usual" : "Try"}: ${ideas.join(" or ")}.`
         : `Any exercise that hits it counts. Hevy's exercise list can filter by ${label.toLowerCase()}.`,
@@ -691,6 +692,7 @@ export function clockBoard(workouts: WorkoutSummary[], opts: Pick<BoardOptions, 
       sq.sub = `${sq.count}×`;
     } else {
       sq.quip = hourQuip(h);
+      sq.sub = ghostStatus("clock", sq.label);
       sq.hint = `Start a workout between ${hourLabel(h)} and ${hourLabel((h + 1) % 24)}.`;
     }
   }

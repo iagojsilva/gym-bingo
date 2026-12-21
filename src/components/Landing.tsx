@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ghostStatus } from "@/lib/ghost.ts";
 
 const PREVIEW = [
   ["A", "Arnold Press"], ["B", "Bench Press"], ["C", "Cable Fly"], ["D", "Deadlift"],
@@ -32,7 +33,7 @@ export default function Landing({ error }: { error: string | null }) {
         {PREVIEW.map(([letter, ex]) => (
           <div key={letter} className={`sq ${ex ? "done" : "miss"}`}>
             <span className="lbl">{letter}</span>
-            <span className="tile-sub">{ex ?? "ghosted"}</span>
+            <span className="tile-sub">{ex ?? ghostStatus("az", letter)}</span>
           </div>
         ))}
       </div>
