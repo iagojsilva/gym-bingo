@@ -1,0 +1,154 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  allBoards,
+  alphabetBoard,
+  clockBoard,
+  convertLoad,
+  encodeBoard,
+  firstLetter,
+  muscleBoard,
+  oldestOffset,
+  periodFor,
+  repBoard,
+  roundLoad,
+} from "./bingo.ts";
+import { demoData } from "./demo.ts";
+import type { WorkoutSummary } from "./types.ts";
+
+const NOW = new Date("2026-12-17T15:00:00"); // a Thursday
+
+function w(id: string, start: string, title: string, ex: [string, string, [number, number | null, string?][]][]): WorkoutSummary {
+  return {
+    id,
+    title,
+    start: new Date(start).toISOString(),
+    exercises: ex.map(([templateId, t, sets]) => ({
+      templateId,
+      title: t,
+      sets: sets.map(([reps, weightKg, type]) => ({ type: (type ?? "normal") as "normal", reps, weightKg, durationS: null })),
+    })),
+  };
+}
+
+test("rep board ignores warm-ups and out-of-range reps", () => {
+  const b = repBoard(
+    [w("1", "2026-12-01T18:00:00", "Push", [["t1", "Bench Press (Barbell)", [[5, 80], [13, 40, "warmup"], [25, 20]]]])],
+    { unit: "kg", range: "month", now: NOW },
+  );
+  assert.equal(b.squares[4].done, true);
+  assert.equal(b.squares[12].done, false, "warm-up set of 13 must not count");
+  assert.equal(b.filled, 1);
+  assert.match(b.squares[4].detail!, /Bench Press \(Barbell\) 80 kg × 5/);
+});
+
+test("rep board hint converts load to the missing rep count", () => {
+  const b = repBoard(
+    [w("1", "2026-12-01T18:00:00", "Pull", [["t1", "Lateral Raise (Dumbbell)", [[12, 12]]]])],
+    { unit: "kg", range: "month", now: NOW },
+  );
+  const sq13 = b.squares[12];
+  assert.equal(sq13.done, false);
+  assert.match(sq13.hint!, /Lateral Raise \(Dumbbell\) 12 kg × 13/);
+  assert.ok(b.nextUp?.includes("13") || b.nextUp?.includes("11"));
+});
+
+test("rep board counts completed rows and columns", () => {
+  const sets: [number, number | null][] = Array.from({ length: 20 }, (_, i) => [i + 1, 50]);
+  const b = repBoard([w("1", "2026-12-01T18:00:00", "All", [["t1", "Squat", sets]])], { unit: "kg", range: "month", now: NOW });
+  assert.equal(b.filled, 20);
+  assert.equal(b.lines, 4 + 5);
+});
+
+test("load helpers", () => {
+  assert.equal(roundLoad(81, "kg"), 80);
+  assert.equal(roundLoad(11.4, "kg"), 11);
+  assert.ok(Math.abs(convertLoad(100, 5, 5) - 100) < 1e-9);
+  assert.ok(convertLoad(100, 5, 10) < 100);
+});
+
+test("first letter handles accents and leading symbols", () => {
+  assert.equal(firstLetter("Élévation latérale"), "E");
+  assert.equal(firstLetter("21s Curl"), "S");
+  assert.equal(firstLetter("123"), null);
+});
+
+test("alphabet board suggests library exercises for missing letters", () => {
+  const data = demoData(NOW);
+  const b = alphabetBoard(data.workouts, data.templates, { range: "year", now: NOW });
+  const q = b.squares.find((s) => s.label === "Q")!;
+  const x = b.squares.find((s) => s.label === "X")!;
+  assert.equal(q.done, false);
+  assert.equal(x.done, false);
+  assert.match(x.hint!, /custom one counts/);
+  const b2 = b.squares.find((s) => s.label === "B")!;
+  assert.equal(b2.done, true);
+});
+
+test("muscle board covers only the selected week", () => {
+  const data = demoData(NOW);
+  const thisWeek = muscleBoard(data.workouts, data.templates, { unit: "kg", now: NOW });
+  assert.ok(thisWeek.filled > 0 && thisWeek.filled < 17, `filled=${thisWeek.filled}`);
+  const neck = thisWeek.squares.find((s) => s.key === "neck")!;
+  assert.equal(neck.done, false);
+  assert.match(neck.hint!, /Lying Neck Extension/);
+  assert.ok(thisWeek.extra?.startsWith("Best week ever"));
+  const thisYear = muscleBoard(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
+  assert.ok(thisYear.filled > thisWeek.filled, "a year should cover more muscles than a week");
+  assert.ok(thisYear.extra?.startsWith("Best year ever"));
+});
+
+test("clock board uses local start hour", () => {
+  const b = clockBoard([w("1", "2026-12-01T05:30:00", "Early", [["t1", "Squat", [[5, 100]]]])], { range: "month", now: NOW });
+  assert.equal(b.squares[5].done, true);
+  assert.equal(b.filled, 1);
+  assert.match(b.nextUp!, /Easiest next: (4am|6am)/);
+  const nextMonth = clockBoard([w("1", "2026-12-01T05:30:00", "Early", [["t1", "Squat", [[5, 100]]]])], { range: "week", now: NOW });
+  assert.equal(nextMonth.filled, 0, "a workout two weeks ago is outside this week");
+});
+
+test("demo data produces lively but unfinished boards", () => {
+  const data = demoData(NOW);
+  const boards = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
+  assert.equal(boards.reps.filled, 17, "13, 17, 19 should be missing in demo");
+  assert.deepEqual(
+    boards.reps.squares.filter((s) => !s.done).map((s) => s.label),
+    ["13", "17", "19"],
+  );
+  assert.ok(boards.az.filled >= 22 && boards.az.filled <= 24, `az=${boards.az.filled}`);
+  assert.ok(boards.clock.filled >= 12 && boards.clock.filled < 24, `clock=${boards.clock.filled}`);
+  assert.equal(encodeBoard(boards.reps).length, 20);
+});
+
+test("periods: week, month, two-month block, year", () => {
+  const wk = periodFor({ range: "week", now: NOW });
+  assert.equal(wk.start.getDay(), 1, "weeks start on Monday");
+  assert.equal(wk.start.getDate(), 14);
+  assert.equal(wk.label, "This week");
+  assert.equal(periodFor({ range: "week", offset: 1, now: NOW }).label, "Last week");
+  assert.equal(periodFor({ range: "week", offset: 2, now: NOW }).label, "Week of Nov 30");
+
+  const m = periodFor({ range: "month", offset: 2, now: NOW });
+  assert.equal(m.label, "October 2026");
+  assert.equal(m.phrase, "in October 2026");
+
+  const two = periodFor({ range: "2months", now: NOW });
+  assert.equal(two.start.getMonth(), 10, "Dec falls in the Nov–Dec block");
+  assert.equal(two.end.getFullYear(), 2027);
+  assert.equal(periodFor({ range: "2months", offset: 2, now: NOW }).label, "Jul–Aug 2026");
+
+  const y = periodFor({ range: "year", offset: 1, now: NOW });
+  assert.equal(y.label, "Last year");
+  assert.equal(y.start.getFullYear(), 2025);
+});
+
+test("week view only stamps this week's sets; hints still use all history", () => {
+  const data = demoData(NOW);
+  const week = allBoards(data.workouts, data.templates, { unit: "kg", range: "week", now: NOW });
+  const year = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
+  assert.ok(week.reps.filled > 0 && week.reps.filled < year.reps.filled, `week=${week.reps.filled}`);
+  const missing = week.reps.squares.find((s) => !s.done && s.label === "5");
+  if (missing) assert.match(missing.hint!, /done it before/);
+  assert.ok(oldestOffset("week", data.workouts, NOW) > 90);
+  assert.equal(oldestOffset("year", data.workouts, NOW), 2);
+});
