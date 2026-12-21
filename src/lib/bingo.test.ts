@@ -223,3 +223,16 @@ test("ghost statuses fit the smallest tile and stay put", async () => {
   assert.ok(empty.length > 0);
   for (const sq of empty) assert.ok(GHOST_STATUSES.includes(sq.sub ?? ""), `${sq.label}: ${sq.sub}`);
 });
+
+test("share cards and boards agree on where the BINGO lines are", async () => {
+  const { lineDefsFor, cardLinesFor } = await import("./bingo.ts");
+  const data = demoData(NOW);
+  const boards = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
+  for (const b of Object.values(boards)) {
+    assert.deepEqual(b.lineDefs, lineDefsFor(b.id), b.id);
+    assert.deepEqual(effectiveLines(b), cardLinesFor(b.id), b.id);
+  }
+  assert.equal(cardLinesFor("reps").length, 9, "4 rows and 5 columns");
+  assert.equal(cardLinesFor("clock").length, 4, "4 rows");
+  assert.equal(cardLinesFor("az").length, 1, "the full card");
+});

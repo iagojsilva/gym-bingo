@@ -385,7 +385,7 @@ export function repBoard(workouts: WorkoutSummary[], opts: BoardOptions): Board 
   }
 
   const cols = 5;
-  const lineDefs = [...rowLines(20, cols), ...colLines(20, cols)];
+  const lineDefs = lineDefsFor("reps");
   return finish({
     id: "reps",
     title: "Rep Bingo",
@@ -718,7 +718,7 @@ export function clockBoard(workouts: WorkoutSummary[], opts: Pick<BoardOptions, 
     subtitle: `A workout started in every hour of the day, ${period.phrase}. Rows: night, morning, afternoon, evening.`,
     cols,
     squares,
-    lineDefs: rowLines(24, cols),
+    lineDefs: lineDefsFor("clock"),
     nextUp: nextUp ?? "Every hour of the day. Do you live there?",
   });
 }
@@ -748,6 +748,20 @@ export function isBoardId(v: string | null): v is BoardId {
 }
 
 /** Lines a board can be called on. Boards without rows/columns (A–Z, Muscles) count the full card as one line. */
+/** A board's BINGO lines: rows and columns for Rep Bingo, rows for Gym Clock, none for the others. */
+export function lineDefsFor(id: BoardId): number[][] {
+  const { cols, labels } = BOARD_META[id];
+  if (id === "reps") return [...rowLines(labels.length, cols), ...colLines(labels.length, cols)];
+  if (id === "clock") return rowLines(labels.length, cols);
+  return [];
+}
+
+/** Lines as they're called: boards without rows and columns have one line, the full card. */
+export function cardLinesFor(id: BoardId): number[][] {
+  const defs = lineDefsFor(id);
+  return defs.length ? defs : [BOARD_META[id].labels.map((_, i) => i)];
+}
+
 export function effectiveLines(board: Board): number[][] {
   return board.lineDefs.length ? board.lineDefs : [board.squares.map((_, i) => i)];
 }

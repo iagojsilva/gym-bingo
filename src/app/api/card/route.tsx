@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { cookies } from "next/headers";
-import { BOARD_META, isBoardId } from "@/lib/bingo.ts";
+import { BOARD_META, cardLinesFor, isBoardId } from "@/lib/bingo.ts";
 import { verdict } from "@/lib/verdict.ts";
 import { ghostStatus } from "@/lib/ghost.ts";
 import { openSession, SESSION_COOKIE } from "@/lib/session.ts";
@@ -76,6 +76,23 @@ export async function GET(request: Request) {
   // With tile text, the label sits top-left and is a bit smaller.
   const labelSize = { reps: 54, az: 44, muscles: 30, clock: 38 }[b];
   const gap = names && b === "az" ? 12 : GAP;
+
+  // Called lines ("l": line indexes), stamped BINGO. Only lines whose squares are all filled count.
+  const allLines = cardLinesFor(b);
+  const calledLines = [...new Set((url.searchParams.get("l") ?? "").split(",").map(Number))]
+    .filter((i) => Number.isInteger(i) && i >= 0 && i < allLines.length)
+    .map((i) => allLines[i])
+    .filter((line) => line.every((j) => s[j] === "1"));
+  const inCalled = new Set(calledLines.flat());
+  const rows = Math.ceil(meta.labels.length / meta.cols);
+  const gridH = rows * cellH + (rows - 1) * gap;
+  const stamps = calledLines.map((line) => {
+    if (line.length === meta.labels.length) return { kind: "full" as const, at: 0 };
+    const isRow = line.every((j) => Math.floor(j / meta.cols) === Math.floor(line[0] / meta.cols));
+    return isRow
+      ? { kind: "row" as const, at: Math.floor(line[0] / meta.cols) }
+      : { kind: "col" as const, at: line[0] % meta.cols };
+  });
   // A playful one-liner picked from the card itself, e.g. "Q is ghosting you."
   const tagline = verdict(b, s);
 
@@ -134,7 +151,7 @@ export async function GET(request: Request) {
         </div>
         <div style={{ fontSize: 34, fontWeight: 700, fontStyle: "italic", marginTop: 14, color: "#c6f432" }}>{tagline}</div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap, marginTop: 40, width: inner }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap, marginTop: 40, width: inner, position: "relative" }}>
           {meta.labels.map((label, i) => {
             const done = s[i] === "1";
             return (
@@ -152,7 +169,11 @@ export async function GET(request: Request) {
                   fontSize: names ? labelSize : fontSize,
                   fontWeight: 900,
                   background: done ? "rgba(255,255,255,0.24)" : "rgba(30,8,60,0.22)",
-                  border: done ? "4px solid rgba(255,255,255,0)" : "4px dashed #c6f432",
+                  border: inCalled.has(i)
+                    ? "4px solid #c6f432"
+                    : done
+                      ? "4px solid rgba(255,255,255,0)"
+                      : "4px dashed #c6f432",
                   color: done ? "#fff" : "#c6f432",
                   position: "relative",
                 }}
@@ -187,6 +208,71 @@ export async function GET(request: Request) {
               </div>
             );
           })}
+          {stamps.some((st) => st.kind !== "full") && (
+            // Rows and columns: one stamp under the grid, counting the lines.
+            <div
+              style={{
+                position: "absolute",
+                left: 0,
+                top: gridH + 34,
+                width: inner,
+                display: "flex",
+                justifyContent: "center",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  padding: "6px 30px",
+                  fontSize: 58,
+                  fontWeight: 900,
+                  letterSpacing: 6,
+                  color: "#2a1450",
+                  background: "#c6f432",
+                  borderRadius: 18,
+                  transform: "rotate(-4deg)",
+                  boxShadow: "0 8px 24px rgba(30,8,60,0.45)",
+                }}
+              >
+                {stamps.length > 1 ? `BINGO ×${stamps.length}` : "BINGO!"}
+              </div>
+            </div>
+          )}
+          {stamps
+            .filter((st) => st.kind === "full")
+            .map((_, k) => (
+              // A full card gets a big tilted stamp, drawn over the squares.
+              <div
+                key={`stamp-${k}`}
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  top: 0,
+                  width: inner,
+                  height: gridH,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    padding: "10px 40px",
+                    fontSize: 130,
+                    fontWeight: 900,
+                    letterSpacing: 10,
+                    color: "#c6f432",
+                    background: "rgba(42,20,80,0.55)",
+                    border: "8px solid #c6f432",
+                    borderRadius: 28,
+                    transform: "rotate(-12deg)",
+                  }}
+                >
+                  BINGO!
+                </div>
+              </div>
+            ))}
         </div>
 
         <div

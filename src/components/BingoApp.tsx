@@ -109,7 +109,8 @@ export default function BingoApp({
       : fullCard
         ? `Your whole ${board.title} card, ${period.phrase}.`
         : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
-    const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board), board };
+    // The card shows every line called so far, including the ones just called.
+    const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board, [...called, ...ready]), board };
     preloadCard(snapshot.card).catch(() => {});
     window.setTimeout(() => setInvite(snapshot), lastBurst + 1100);
   }
@@ -126,8 +127,10 @@ export default function BingoApp({
     setSelected(null);
   }
 
-  function cardUrl(b: Board) {
+  /** `lines`: indexes of the called lines, stamped BINGO on the card. */
+  function cardUrl(b: Board, lines: number[] = called) {
     const q = new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label });
+    if (lines.length) q.set("l", [...lines].sort((x, y) => x - y).join(","));
     // Real boards ask for the Hevy profile picture; the server reads it from the session.
     if (mode !== "demo" && data.user.profilePic) q.set("me", "1");
     // Each stamped tile's small text (exercise, set count or workout count), as in the app.
