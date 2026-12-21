@@ -39,6 +39,7 @@ export default function BingoApp({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [picFailed, setPicFailed] = useState(false);
 
   const period = useMemo(() => periodFor({ range, offset }), [range, offset]);
   const maxOffset = useMemo(() => oldestOffset(range, data.workouts), [range, data.workouts]);
@@ -96,7 +97,23 @@ export default function BingoApp({
     <main className="app">
       <header className="top">
         <div className="who">
-          <span className="avatar">{initial}</span>
+          <span className="avatar">
+            {data.user.profilePic && !picFailed ? (
+              // Hevy profile pictures live on third-party hosts (e.g. Google), so a plain img avoids
+              // listing every host in next.config. 96px source, shown at 40px.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={data.user.profilePic}
+                alt=""
+                width={40}
+                height={40}
+                referrerPolicy="no-referrer"
+                onError={() => setPicFailed(true)}
+              />
+            ) : (
+              initial
+            )}
+          </span>
           <div>
             <div className="handle">{mode === "demo" ? "@demo.lifter" : `@${data.user.username}`}</div>
             <div className="synced">
