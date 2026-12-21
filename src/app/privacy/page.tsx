@@ -23,7 +23,7 @@ export default function Privacy() {
       <h2>What we never do</h2>
       <p>
         We don&apos;t sell or share your data, use it for advertising, combine it with other users&apos; data, or
-        use it to train AI models. Share images show which squares are filled and, on Rep Bingo, the exercise name on each square. They never include dates, weights or anything else from your workouts, and they&apos;re only shared when you choose to.
+        use it to train AI models. Share images show which squares are filled and the short text on each one: an exercise name, a set count or a workout count. They never include dates, weights or anything else from your workouts, and they&apos;re only shared when you choose to.
       </p>
       <h2>Disconnecting</h2>
       <p>

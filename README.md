@@ -9,7 +9,7 @@ Your Hevy training as a bingo card. Connect Hevy and every set you've ever logge
 
 Every board can be played by **year** (default), **2 months** (Jan–Feb, Mar–Apr, …), **month** or **week** (Mon–Sun), and you can step back through past periods. Only sets inside the chosen period stamp squares; hints use your whole history.
 
-Tap any square to see the set that earned it, or a concrete hint for filling it (e.g. "Try Lateral Raise 11 kg × 13"). Each board can be shared as an image showing which squares are filled (plus the exercise names on Rep Bingo), never dates or weights.
+Tap any square to see the set that earned it, or a concrete hint for filling it (e.g. "Try Lateral Raise 11 kg × 13"). Each board can be shared as an image showing which squares are filled (with each square's exercise name or count), never dates or weights.
 
 Built for [Hevy Labs](https://www.hevyapp.com/labs/). Independent companion app, not operated or endorsed by Hevy.
 

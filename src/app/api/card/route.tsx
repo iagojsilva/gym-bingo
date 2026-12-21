@@ -1,8 +1,8 @@
 import { ImageResponse } from "next/og";
 import { BOARD_META, isBoardId } from "@/lib/bingo.ts";
 
-// Share card. It receives which squares are filled (a string of 0s and 1s) and, for Rep Bingo,
-// the short exercise name under each stamped number. No dates, weights or other workout data.
+// Share card. It receives which squares are filled (a string of 0s and 1s) and the small text under
+// each stamped square: an exercise name, a set count or a workout count. No dates or weights.
 
 const W = 1080;
 const H = 1350;
@@ -28,8 +28,8 @@ export async function GET(request: Request) {
     return new Response("Bad board state", { status: 400 });
   }
 
-  // Optional exercise names, one per square, "|"-separated (Rep Bingo only).
-  const rawNames = b === "reps" ? url.searchParams.get("n") : null;
+  // Optional tile text, one per square, "|"-separated.
+  const rawNames = url.searchParams.get("n");
   const nameParts = rawNames?.split("|") ?? [];
   const names =
     nameParts.length === meta.labels.length
@@ -43,9 +43,12 @@ export async function GET(request: Request) {
   const total = meta.labels.length;
   const missing = meta.labels.filter((_, i) => s[i] === "0");
   const inner = W - PAD * 2;
-  const size = Math.floor((inner - GAP * (meta.cols - 1)) / meta.cols);
-  const cellH = b === "muscles" ? 120 : b === "az" ? 108 : size;
+  const size = Math.floor((inner - (names && b === "az" ? 12 : GAP) * (meta.cols - 1)) / meta.cols);
+  const cellH = b === "muscles" ? 120 : b === "az" ? (names ? 118 : 108) : size;
   const fontSize = b === "muscles" ? 30 : b === "clock" ? 40 : b === "az" ? 54 : 64;
+  // With tile text, the label sits top-left and is a bit smaller.
+  const labelSize = { reps: 54, az: 44, muscles: 30, clock: 38 }[b];
+  const gap = names && b === "az" ? 12 : GAP;
   const tagline =
     filled === total
       ? "FULL CARD. BINGO."
@@ -94,7 +97,7 @@ export async function GET(request: Request) {
         </div>
         <div style={{ fontSize: 32, marginTop: 14, opacity: 0.92 }}>{range ? `${range} · ${tagline}` : tagline}</div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: GAP, marginTop: 40, width: inner }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap, marginTop: 40, width: inner }}>
           {meta.labels.map((label, i) => {
             const done = s[i] === "1";
             return (
@@ -108,8 +111,8 @@ export async function GET(request: Request) {
                   flexDirection: names ? "column" : "row",
                   alignItems: names ? "flex-start" : "center",
                   justifyContent: names ? "flex-start" : "center",
-                  padding: names ? "14px 16px" : 0,
-                  fontSize: names ? 54 : fontSize,
+                  padding: names ? (b === "az" ? "10px 14px" : "14px 16px") : 0,
+                  fontSize: names ? labelSize : fontSize,
                   fontWeight: 900,
                   background: done ? "rgba(255,255,255,0.24)" : "rgba(30,8,60,0.22)",
                   border: done ? "4px solid rgba(255,255,255,0)" : "4px dashed #c6f432",
@@ -123,9 +126,11 @@ export async function GET(request: Request) {
                     style={{
                       display: "flex",
                       width: size - 40,
-                      marginTop: 10,
-                      fontSize: nameFont(done ? names[i] : "ghosted"),
-                      wordBreak: "break-word",
+                      marginTop: b === "az" ? 6 : 10,
+                      // A–Z has 7 rows, so its names stay on one line and end in "…".
+                      ...(b === "az"
+                        ? { fontSize: 20, whiteSpace: "nowrap", textOverflow: "ellipsis" }
+                        : { fontSize: nameFont(done ? names[i] : "ghosted"), wordBreak: "break-word" }),
                       fontWeight: 700,
                       lineHeight: 1.2,
                       maxHeight: 54,
