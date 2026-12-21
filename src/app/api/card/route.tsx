@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { BOARD_META, isBoardId } from "@/lib/bingo.ts";
+import { verdict } from "@/lib/verdict.ts";
 
 // Share card. It receives which squares are filled (a string of 0s and 1s) and the small text under
 // each stamped square: an exercise name, a set count or a workout count. No dates or weights.
@@ -41,7 +42,6 @@ export async function GET(request: Request) {
 
   const filled = [...s].filter((c) => c === "1").length;
   const total = meta.labels.length;
-  const missing = meta.labels.filter((_, i) => s[i] === "0");
   const inner = W - PAD * 2;
   const size = Math.floor((inner - (names && b === "az" ? 12 : GAP) * (meta.cols - 1)) / meta.cols);
   const cellH = b === "muscles" ? 120 : b === "az" ? (names ? 118 : 108) : size;
@@ -49,12 +49,8 @@ export async function GET(request: Request) {
   // With tile text, the label sits top-left and is a bit smaller.
   const labelSize = { reps: 54, az: 44, muscles: 30, clock: 38 }[b];
   const gap = names && b === "az" ? 12 : GAP;
-  const tagline =
-    filled === total
-      ? "FULL CARD. BINGO."
-      : missing.length <= 6
-        ? `Still missing: ${missing.join(", ")}`
-        : `${missing.length} squares to go`;
+  // A playful one-liner picked from the card itself, e.g. "Q is ghosting you."
+  const tagline = verdict(b, s);
 
   return new ImageResponse(
     (
@@ -87,6 +83,7 @@ export async function GET(request: Request) {
             B
           </div>
           <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: 2 }}>GYM BINGO</div>
+          {range && <div style={{ marginLeft: "auto", fontSize: 30, fontWeight: 700, opacity: 0.9 }}>{range}</div>}
         </div>
 
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginTop: 34 }}>
@@ -95,7 +92,7 @@ export async function GET(request: Request) {
             {`${filled}/${total}`}
           </div>
         </div>
-        <div style={{ fontSize: 32, marginTop: 14, opacity: 0.92 }}>{range ? `${range} · ${tagline}` : tagline}</div>
+        <div style={{ fontSize: 34, fontWeight: 700, fontStyle: "italic", marginTop: 14, color: "#c6f432" }}>{tagline}</div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap, marginTop: 40, width: inner }}>
           {meta.labels.map((label, i) => {

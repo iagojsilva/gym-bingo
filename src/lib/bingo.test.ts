@@ -187,3 +187,24 @@ test("callable lines: rows and columns, or the full card on boards without lines
   assert.equal(effectiveLines(az).length, 1);
   assert.deepEqual(completeLines(az), [], "alphabet is not full in the demo");
 });
+
+test("share card verdicts fit one line and stay the same for the same card", async () => {
+  const { verdict, VERDICT_MAX, ALL_FIXED_LINES } = await import("./verdict.ts");
+  const { BOARD_META } = await import("./bingo.ts");
+  for (const line of ALL_FIXED_LINES) assert.ok(line.length <= VERDICT_MAX, line);
+  for (const id of ["reps", "az", "muscles", "clock"] as const) {
+    const n = BOARD_META[id].labels.length;
+    // Every count of missing squares, missing from the start, the end and the middle.
+    for (let missing = 0; missing <= n; missing++) {
+      for (const at of [0, n - missing, Math.floor((n - missing) / 2)]) {
+        const s = [...Array(n)].map((_, i) => (i >= at && i < at + missing ? "0" : "1")).join("");
+        const v = verdict(id, s);
+        assert.ok(v.length > 0 && v.length <= VERDICT_MAX, `${id} ${s}: ${v}`);
+        assert.equal(verdict(id, s), v);
+      }
+    }
+  }
+  assert.match(verdict("az", "1".repeat(16) + "0" + "1".repeat(9)), /Q/);
+  assert.match(verdict("reps", "1".repeat(20)), /^FULL CARD/);
+  assert.match(verdict("clock", "0".repeat(24)), /Blank|Nothing/);
+});
