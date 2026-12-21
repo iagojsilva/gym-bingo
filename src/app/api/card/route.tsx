@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { cookies } from "next/headers";
 import { BOARD_META, cardLinesFor, isBoardId } from "@/lib/bingo.ts";
@@ -12,6 +14,16 @@ const W = 1080;
 const H = 1350;
 const PAD = 60;
 const GAP = 14;
+
+// Fonts (licenses in assets/fonts). Passing any font drops next/og's built-in Geist, so it's
+// passed again for the text; the BINGO stamps are hand drawn in a thick marker.
+const STAMP_FONT = "Permanent Marker";
+let fonts: Promise<[Buffer, Buffer]> | null = null;
+function loadFonts(): Promise<[Buffer, Buffer]> {
+  const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
+  fonts ??= Promise.all([font("Geist-Regular.ttf"), font("PermanentMarker-Regular.ttf")]);
+  return fonts;
+}
 
 /** Shrink names with one long word (e.g. "Desenvolvimento") so they fit the tile width. */
 function nameFont(name: string): number {
@@ -98,16 +110,19 @@ export async function GET(request: Request) {
           top: (rows - 1) * (cellH + gap),
           width: free * size + (free - 1) * gap,
           height: cellH,
-          fontSize: free > 1 ? 54 : 40,
+          fontSize: free > 1 ? 54 : 46,
         }
       : { left: 0, top: gridH + 34, width: inner, height: 90, fontSize: 58 };
   // A playful one-liner picked from the card itself, e.g. "Q is ghosting you."
   const tagline = verdict(b, s);
 
+  const [geist, marker] = await loadFonts();
+
   return new ImageResponse(
     (
       <div
         style={{
+          fontFamily: "Geist",
           width: "100%",
           height: "100%",
           display: "flex",
@@ -232,10 +247,10 @@ export async function GET(request: Request) {
               <div
                 style={{
                   display: "flex",
-                  padding: lineStamp.fontSize < 50 ? "4px 18px" : "6px 30px",
+                  padding: lineStamp.fontSize < 50 ? "2px 18px" : "2px 28px",
+                  fontFamily: STAMP_FONT,
                   fontSize: lineStamp.fontSize,
-                  fontWeight: 900,
-                  letterSpacing: lineStamp.fontSize < 50 ? 2 : 6,
+                  letterSpacing: 2,
                   color: "#2a1450",
                   background: "#c6f432",
                   borderRadius: 18,
@@ -264,10 +279,10 @@ export async function GET(request: Request) {
                 <div
                   style={{
                     display: "flex",
-                    padding: "10px 40px",
-                    fontSize: 130,
-                    fontWeight: 900,
-                    letterSpacing: 10,
+                    padding: "0px 44px",
+                    fontFamily: STAMP_FONT,
+                    fontSize: 140,
+                    letterSpacing: 4,
                     color: "#c6f432",
                     background: "rgba(42,20,80,0.55)",
                     border: "8px solid #c6f432",
@@ -298,6 +313,10 @@ export async function GET(request: Request) {
     {
       width: W,
       height: H,
+      fonts: [
+        { name: "Geist", data: geist, style: "normal", weight: 400 },
+        { name: STAMP_FONT, data: marker, style: "normal", weight: 400 },
+      ],
       // A card with a face on it is personal: browsers may keep it, shared caches (the CDN) may not.
       headers: { "Cache-Control": `${pic ? "private" : "public"}, max-age=86400, immutable` },
     },
