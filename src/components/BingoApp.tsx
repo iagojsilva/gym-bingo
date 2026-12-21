@@ -1,0 +1,248 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  allBoards,
+  encodeBoard,
+  oldestOffset,
+  periodFor,
+  RANGES,
+  type Board,
+  type BoardId,
+  type RangeKind,
+} from "@/lib/bingo.ts";
+import type { BingoData } from "@/lib/types.ts";
+
+const TABS: { id: BoardId; label: string }[] = [
+  { id: "reps", label: "Reps" },
+  { id: "az", label: "A–Z" },
+  { id: "muscles", label: "Muscles" },
+  { id: "clock", label: "Clock" },
+];
+
+export default function BingoApp({
+  data,
+  mode,
+  onRefresh,
+  onSignOut,
+  refreshing,
+}: {
+  data: BingoData;
+  mode: "demo" | "live";
+  onRefresh?: () => void;
+  onSignOut?: () => void;
+  refreshing?: boolean;
+}) {
+  const [tab, setTab] = useState<BoardId>("reps");
+  const [range, setRange] = useState<RangeKind>("week");
+  const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const period = useMemo(() => periodFor({ range, offset }), [range, offset]);
+  const maxOffset = useMemo(() => oldestOffset(range, data.workouts), [range, data.workouts]);
+  const boards = useMemo(
+    () => allBoards(data.workouts, data.templates, { unit: data.user.weightUnit, range, offset }),
+    [data, range, offset],
+  );
+  const board = boards[tab];
+  const totals = Object.values(boards).reduce(
+    (acc, b) => ({ filled: acc.filled + b.filled, total: acc.total + b.total }),
+    { filled: 0, total: 0 },
+  );
+
+  const inLine = new Set<number>();
+  for (const line of board.lineDefs) {
+    if (line.every((i) => board.squares[i].done)) line.forEach((i) => inLine.add(i));
+  }
+  const sq = selected != null ? board.squares[selected] : null;
+  const initial = (mode === "demo" ? "demo" : data.user.username).slice(0, 1).toUpperCase();
+
+  function pickRange(r: RangeKind) {
+    setRange(r);
+    setOffset(0);
+    setSelected(null);
+  }
+  function move(delta: number) {
+    setOffset((o) => Math.min(maxOffset, Math.max(0, o + delta)));
+    setSelected(null);
+  }
+
+  async function share(b: Board) {
+    setSharing(true);
+    try {
+      const q = new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label });
+      const blob = await (await fetch(`/api/card?${q}`)).blob();
+      const file = new File([blob], `gym-bingo-${b.id}.png`, { type: "image/png" });
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (nav.canShare?.({ files: [file] })) {
+        await nav.share({ files: [file], title: `My ${b.title}, ${period.phrase}: ${b.filled}/${b.total}` });
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = file.name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+    } catch {
+      // Share sheet dismissed: nothing to do.
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  return (
+    <main className="app">
+      <header className="top">
+        <div className="who">
+          <span className="avatar">{initial}</span>
+          <div>
+            <div className="handle">{mode === "demo" ? "@demo.lifter" : `@${data.user.username}`}</div>
+            <div className="synced">
+              {mode === "demo" ? "made-up data" : `✓ Hevy synced · ${data.workouts.length} workouts`}
+            </div>
+          </div>
+        </div>
+        <span className="brand-chip">● Gym Bingo</span>
+      </header>
+
+      <div className="ranges" role="radiogroup" aria-label="Period">
+        {RANGES.map((r) => (
+          <button
+            key={r.id}
+            role="radio"
+            aria-checked={range === r.id}
+            className={range === r.id ? "on" : ""}
+            onClick={() => pickRange(r.id)}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <div className="period">
+        <button aria-label="Earlier" disabled={offset >= maxOffset} onClick={() => move(1)}>
+          ‹
+        </button>
+        <div>
+          <b>{period.label}</b>
+          <span>{period.dates}</span>
+        </div>
+        <button aria-label="Later" disabled={offset === 0} onClick={() => move(-1)}>
+          ›
+        </button>
+      </div>
+
+      <nav className="tabs" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? "on" : ""}
+            onClick={() => {
+              setTab(t.id);
+              setSelected(null);
+            }}
+          >
+            {t.label}
+            <span className="count">
+              {boards[t.id].filled}/{boards[t.id].total}
+            </span>
+          </button>
+        ))}
+      </nav>
+
+      <section className="board">
+        <h1 className="title">
+          My {board.title.toLowerCase()}: <em>{board.filled}/{board.total}</em>
+        </h1>
+        <p className="sub">{board.subtitle}</p>
+        <div className="bar">
+          <i style={{ width: `${(board.filled / board.total) * 100}%` }} />
+        </div>
+
+        {board.lines > 0 && (
+          <div className="bingo-banner">
+            BINGO{board.lines > 1 ? ` ×${board.lines}` : ""}! {board.lines} full line{board.lines > 1 ? "s" : ""}
+          </div>
+        )}
+        {board.id === "muscles" && board.filled === board.total && (
+          <div className="bingo-banner">FULL BODY BINGO!</div>
+        )}
+
+        <div className={`grid g-${board.id}`} style={{ gridTemplateColumns: `repeat(${board.cols}, 1fr)` }}>
+          {board.squares.map((s, i) => (
+            <button
+              key={s.key}
+              className={["sq", s.done ? "done" : "miss", inLine.has(i) ? "line" : "", selected === i ? "sel" : ""].join(" ")}
+              onClick={() => setSelected(selected === i ? null : i)}
+              aria-label={`${s.label}: ${s.done ? "stamped" : "empty"}`}
+            >
+              <span className="lbl">{s.label}</span>
+              {s.sub && <span className="tile-sub">{s.sub}</span>}
+            </button>
+          ))}
+        </div>
+
+        <div className="note" aria-live="polite">
+          {sq ? (
+            sq.done ? (
+              <>
+                <b className="lime">{sq.label} ✓</b> {sq.detail}
+              </>
+            ) : (
+              <>
+                <b className="lime">
+                  {sq.label} · {sq.quip}
+                </b>{" "}
+                {sq.hint}
+              </>
+            )
+          ) : (
+            board.nextUp && <NextUp text={board.nextUp} />
+          )}
+        </div>
+        {!sq && <p className="tap">Tap a square to see what earned it, or how to fill it.</p>}
+        {board.extra && <p className="extra">{board.extra}</p>}
+
+        <button className="share" onClick={() => share(board)} disabled={sharing}>
+          {sharing ? "Making your card…" : "Share this board"}
+        </button>
+        <p className="extra center">
+          {totals.filled}/{totals.total} squares across all four boards, {period.phrase}
+        </p>
+      </section>
+
+      <footer className="foot">
+        {mode === "live" ? (
+          <div className="row">
+            <button onClick={onRefresh} disabled={refreshing}>
+              {refreshing ? "Syncing…" : "Sync with Hevy"}
+            </button>
+            <button onClick={onSignOut}>Disconnect</button>
+          </div>
+        ) : (
+          <a className="cta" href="/api/auth/login">
+            Connect your Hevy to play
+          </a>
+        )}
+        <p className="fine">
+          Gym Bingo is an independent companion app. Not operated, sponsored or endorsed by Hevy.{" "}
+          <Link href="/privacy">Privacy</Link>
+        </p>
+      </footer>
+    </main>
+  );
+}
+
+/** Highlights the first sentence of the call to action in lime, like the mock-up. */
+function NextUp({ text }: { text: string }) {
+  const cut = text.indexOf(". ");
+  if (cut === -1) return <b className="lime">{text}</b>;
+  return (
+    <>
+      <b className="lime">{text.slice(0, cut + 1)}</b> {text.slice(cut + 2)}
+    </>
+  );
+}
