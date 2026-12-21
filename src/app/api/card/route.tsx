@@ -15,16 +15,32 @@ const H = 1350;
 const PAD = 60;
 const GAP = 14;
 
-// Fonts (licenses in assets/fonts). Passing any font drops next/og's built-in Geist, so it's
-// passed again for the text; the BINGO stamps are hand drawn in a thick marker.
+// Fonts (licenses in assets/fonts). The app's text is the phone's system font (SF Pro on Apple), which
+// can't be bundled; Inter is the closest free match, in the weights the app uses (Latin and Latin
+// Extended files, so accented names render too). The BINGO stamps are hand drawn in a thick marker;
+// tile labels (1–20, A–Z, 12am, muscles) and the score are Lilita One, chunky and rounded like the tiles.
+const TEXT_FONT = "Inter";
 const STAMP_FONT = "Permanent Marker";
-// Tile labels (1–20, A–Z, 12am, muscles) and the score: Lilita One, chunky and rounded like the tiles.
 const NUM_FONT = "Numbers";
-const NUM_FILE = "LilitaOne-Regular.ttf";
-let fonts: Promise<[Buffer, Buffer, Buffer]> | null = null;
-function loadFonts(): Promise<[Buffer, Buffer, Buffer]> {
-  const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
-  fonts ??= Promise.all([font("Geist-Regular.ttf"), font("PermanentMarker-Regular.ttf"), font(NUM_FILE)]);
+type Weight = 400 | 700 | 800 | 900;
+type CardFont = { name: string; data: Buffer; weight: Weight; style: "normal" };
+let fonts: Promise<CardFont[]> | null = null;
+function loadFonts(): Promise<CardFont[]> {
+  const font = async (name: string, file: string, weight: Weight = 400): Promise<CardFont> => ({
+    name,
+    data: await readFile(join(process.cwd(), "assets/fonts", file)),
+    weight,
+    style: "normal",
+  });
+  const inter = ([400, 700, 800, 900] as const).flatMap((w) => [
+    font(TEXT_FONT, `Inter-latin-${w}.woff`, w),
+    font(TEXT_FONT, `Inter-latin-ext-${w}.woff`, w),
+  ]);
+  fonts ??= Promise.all([
+    ...inter,
+    font(STAMP_FONT, "PermanentMarker-Regular.ttf"),
+    font(NUM_FONT, "LilitaOne-Regular.ttf"),
+  ]);
   return fonts;
 }
 
@@ -119,13 +135,13 @@ export async function GET(request: Request) {
   // A playful one-liner picked from the card itself, e.g. "Q is ghosting you."
   const tagline = verdict(b, s);
 
-  const [geist, marker, numbers] = await loadFonts();
+  const cardFonts = await loadFonts();
 
   return new ImageResponse(
     (
       <div
         style={{
-          fontFamily: "Geist",
+          fontFamily: TEXT_FONT,
           width: "100%",
           height: "100%",
           display: "flex",
@@ -192,7 +208,7 @@ export async function GET(request: Request) {
                   alignItems: names ? "flex-start" : "center",
                   justifyContent: names ? "flex-start" : "center",
                   padding: names ? (b === "az" ? "10px 14px" : "14px 16px") : 0,
-                  // Labels (numbers, letters, hours, muscles) in the number font; the small text under them stays Geist.
+                  // Labels (numbers, letters, hours, muscles) in the number font; the small text under them stays in the text font.
                   fontFamily: NUM_FONT,
                   fontSize: names ? labelSize : fontSize,
                   background: done ? "rgba(255,255,255,0.24)" : "rgba(30,8,60,0.22)",
@@ -222,7 +238,7 @@ export async function GET(request: Request) {
                       ...(b === "az"
                         ? { fontSize: 20, whiteSpace: "nowrap", textOverflow: "ellipsis" }
                         : { fontSize: nameFont(done ? names[i] : ghostStatus(b, label)), wordBreak: "break-word" }),
-                      fontFamily: "Geist",
+                      fontFamily: TEXT_FONT,
                       fontWeight: 700,
                       lineHeight: 1.2,
                       maxHeight: 54,
@@ -318,11 +334,7 @@ export async function GET(request: Request) {
     {
       width: W,
       height: H,
-      fonts: [
-        { name: "Geist", data: geist, style: "normal", weight: 400 },
-        { name: STAMP_FONT, data: marker, style: "normal", weight: 400 },
-        { name: NUM_FONT, data: numbers, style: "normal", weight: 400 },
-      ],
+      fonts: cardFonts,
       // A card with a face on it is personal: browsers may keep it, shared caches (the CDN) may not.
       headers: { "Cache-Control": `${pic ? "private" : "public"}, max-age=86400, immutable` },
     },
