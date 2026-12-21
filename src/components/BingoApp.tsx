@@ -293,8 +293,14 @@ export default function BingoApp({
         {!sq && <p className="tap">Tap a square to see what earned it, or how to fill it.</p>}
         {board.extra && <p className="extra">{board.extra}</p>}
 
-        <button className="share" onClick={() => share(board)} disabled={sharing}>
-          {sharing ? "Making your card…" : "Share this board"}
+        {/* With lines waiting to be called, Share calls them first: the celebration plays, then the
+            invite offers the share. (The share sheet can't open after the confetti without a new tap.) */}
+        <button
+          className="share"
+          onClick={() => (ready.length > 0 ? callBingo() : share(board))}
+          disabled={sharing || invite != null}
+        >
+          {sharing ? "Making your card…" : ready.length > 0 ? "BINGO! & share" : "Share this board"}
         </button>
         {!invite && shareNote?.url === currentCard && (
           <p className="share-note" role="status">
