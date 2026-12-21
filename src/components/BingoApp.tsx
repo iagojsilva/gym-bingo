@@ -101,10 +101,14 @@ export default function BingoApp({
     popSound();
     confetti();
     // Halfway through the confetti, invite them to share the board they just completed.
-    const title = fullCard ? "Full card!" : `BINGO${ready.length > 1 ? ` ×${ready.length}` : "!"}`;
-    const what = fullCard
-      ? `Your whole ${board.title} card, ${period.phrase}.`
-      : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
+    // In the demo the button also works with no line ready, just to try the celebration.
+    const practice = ready.length === 0;
+    const title = practice ? "BINGO!" : fullCard ? "Full card!" : `BINGO${ready.length > 1 ? ` ×${ready.length}` : "!"}`;
+    const what = practice
+      ? `Demo ${board.title}: ${board.filled}/${board.total}, ${period.phrase}.`
+      : fullCard
+        ? `Your whole ${board.title} card, ${period.phrase}.`
+        : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
     const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board), board };
     preloadCard(snapshot.card).catch(() => {});
     window.setTimeout(() => setInvite(snapshot), 1100);
@@ -227,6 +231,11 @@ export default function BingoApp({
           {ready.length > 0 ? (
             <button className="bingo-btn" onClick={callBingo}>
               {fullCard ? "BINGO! Full card" : `BINGO!${ready.length > 1 ? ` ×${ready.length}` : ""}`}
+            </button>
+          ) : mode === "demo" && called.length === 0 ? (
+            // Demo only: every board gets a BINGO button, so the celebration can be tried anywhere.
+            <button className="bingo-btn" onClick={callBingo} title="Demo: try the celebration">
+              BINGO!
             </button>
           ) : called.length > 0 ? (
             <span className="bingo-chip" title={fullCard ? "Full card" : `${called.length} line${called.length > 1 ? "s" : ""}`}>
