@@ -143,7 +143,14 @@ export default function BingoApp({
   }, [currentCard]);
 
   /** Returns false when the user needs to tap Share again. */
-  async function share(b: Board, url = cardUrl(b)): Promise<boolean> {
+  /** Tells the event log how a share went: board and outcome only, nothing about the user. */
+  function reportShare(b: Board, outcome: string, via: "button" | "invite") {
+    const body = JSON.stringify({ kind: "share", board: b.id, outcome, via, demo: mode === "demo" });
+    fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true })
+      .catch(() => {});
+  }
+
+  async function share(b: Board, via: "button" | "invite", url = cardUrl(b)): Promise<boolean> {
     setSharing(true);
     setShareNote(null);
     try {
@@ -153,6 +160,7 @@ export default function BingoApp({
         title,
         text: `${title} on Gym Bingo`,
       });
+      reportShare(b, outcome, via);
       if (outcome === "retry") {
         setShareNote({ url, text: "Your card is ready. Tap share again." });
         return false;
@@ -162,6 +170,7 @@ export default function BingoApp({
       }
       return true;
     } catch {
+      reportShare(b, "failed", via);
       setShareNote({ url, text: "Couldn't make your card. Try again in a moment." });
       return false;
     } finally {
@@ -297,7 +306,7 @@ export default function BingoApp({
             invite offers the share. (The share sheet can't open after the confetti without a new tap.) */}
         <button
           className="share"
-          onClick={() => (ready.length > 0 ? callBingo() : share(board))}
+          onClick={() => (ready.length > 0 ? callBingo() : share(board, "button"))}
           disabled={sharing || invite != null}
         >
           {sharing ? "Making your card…" : ready.length > 0 ? "BINGO! & share" : "Share this board"}
@@ -341,7 +350,7 @@ export default function BingoApp({
           sharing={sharing}
           note={shareNote?.url === invite.card ? shareNote.text : null}
           onShare={async () => {
-            if (await share(invite.board, invite.card)) setInvite(null);
+            if (await share(invite.board, "invite", invite.card)) setInvite(null);
           }}
           onClose={() => setInvite(null)}
         />

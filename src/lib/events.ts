@@ -6,6 +6,8 @@ import { store } from "./store.ts";
 // Entries hold what happened and when, never workouts, names, user ids or tokens.
 
 export const EVENTS_KEY = "log:events";
+/** Shares are reported by the browser, so they get their own list: fake ones can't push errors out. */
+export const SHARES_KEY = "log:shares";
 const MAX_EVENTS = 500;
 const EVENTS_TTL = 14 * 24 * 3600;
 
@@ -15,7 +17,8 @@ export type EventKind =
   | "first_sync_start"
   | "first_sync_ok"
   | "data_error"
-  | "refresh_error";
+  | "refresh_error"
+  | "share";
 
 export interface AppEvent {
   /** ISO time. */
@@ -31,10 +34,11 @@ export interface AppEvent {
 
 /** Record an event. Never throws: logging must not break the request it describes. */
 export async function logEvent(kind: EventKind, fields: Omit<AppEvent, "t" | "kind"> = {}): Promise<void> {
+  const key = kind === "share" ? SHARES_KEY : EVENTS_KEY;
   const event: AppEvent = { t: new Date().toISOString(), kind, ...fields };
   if (event.detail) event.detail = event.detail.slice(0, 200);
   try {
-    await store().push(EVENTS_KEY, event, MAX_EVENTS, EVENTS_TTL);
+    await store().push(key, event, MAX_EVENTS, EVENTS_TTL);
   } catch (e) {
     console.error("event log failed", e instanceof Error ? e.message : e);
   }

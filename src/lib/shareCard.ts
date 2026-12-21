@@ -38,7 +38,7 @@ export function preloadCard(url: string): Promise<Blob> {
  * - retry: the card wasn't ready, so the browser refused the share sheet; tapping again will work
  * - downloaded: this browser can't share, so the image was saved instead
  */
-export type ShareOutcome = "shared" | "dismissed" | "retry" | "downloaded";
+export type ShareOutcome = "shared" | "linked" | "dismissed" | "retry" | "downloaded";
 
 export async function shareCard(
   url: string,
@@ -59,7 +59,7 @@ export async function shareCard(
     // Can share, but not files (some browsers): share a link to the app with the score.
     if (nav.share) {
       await nav.share({ title, text, url: location.origin });
-      return "shared";
+      return "linked";
     }
   } catch (e) {
     const name = e instanceof DOMException ? e.name : "";
