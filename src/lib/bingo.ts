@@ -744,3 +744,13 @@ export function encodeBoard(board: Board): string {
 export function isBoardId(v: string | null): v is BoardId {
   return v === "reps" || v === "az" || v === "muscles" || v === "clock";
 }
+
+/** Lines a board can be called on. Boards without rows/columns (A–Z, Muscles) count the full card as one line. */
+export function effectiveLines(board: Board): number[][] {
+  return board.lineDefs.length ? board.lineDefs : [board.squares.map((_, i) => i)];
+}
+
+/** Indexes (into effectiveLines) of lines whose squares are all stamped. */
+export function completeLines(board: Board): number[] {
+  return effectiveLines(board).flatMap((line, i) => (line.every((j) => board.squares[j]?.done) ? [i] : []));
+}

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   allBoards,
+  completeLines,
+  effectiveLines,
   encodeBoard,
   oldestOffset,
   periodFor,
@@ -13,6 +15,25 @@ import {
   type RangeKind,
 } from "@/lib/bingo.ts";
 import type { BingoData } from "@/lib/types.ts";
+import { confetti, popSound } from "@/lib/celebrate.ts";
+
+// Called lines are remembered per user, board and period in this browser.
+function loadClaimed(key: string): number[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((n): n is number => typeof n === "number") : [];
+  } catch {
+    return [];
+  }
+}
+function saveClaimed(key: string, lines: number[]) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(lines));
+  } catch {
+    // Private mode or storage full: the highlight just won't persist.
+  }
+}
 
 const TABS: { id: BoardId; label: string }[] = [
   { id: "reps", label: "Reps" },
@@ -40,6 +61,7 @@ export default function BingoApp({
   const [selected, setSelected] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
   const [picFailed, setPicFailed] = useState(false);
+  const [claimedMap, setClaimedMap] = useState<Record<string, number[]>>({});
 
   const period = useMemo(() => periodFor({ range, offset }), [range, offset]);
   const maxOffset = useMemo(() => oldestOffset(range, data.workouts), [range, data.workouts]);
@@ -53,9 +75,25 @@ export default function BingoApp({
     { filled: 0, total: 0 },
   );
 
-  const inLine = new Set<number>();
-  for (const line of board.lineDefs) {
-    if (line.every((i) => board.squares[i].done)) line.forEach((i) => inLine.add(i));
+  // Lines: complete ones blink until BINGO is called; called ones stay highlighted.
+  // BingoApp only renders on the client (after data loads), so reading localStorage here is safe.
+  const who = mode === "demo" ? "demo" : data.user.username;
+  const claimKey = `gb:called:v1:${who}:${board.id}:${range}:${period.start.getTime()}`;
+  const claimed = new Set(claimedMap[claimKey] ?? loadClaimed(claimKey));
+  const lines = effectiveLines(board);
+  const complete = completeLines(board);
+  const called = complete.filter((i) => claimed.has(i));
+  const ready = complete.filter((i) => !claimed.has(i));
+  const inLine = new Set(called.flatMap((i) => lines[i]));
+  const blinking = new Set(ready.flatMap((i) => lines[i]).filter((i) => !inLine.has(i)));
+  const fullCard = board.lineDefs.length === 0;
+
+  function callBingo() {
+    const next = [...new Set([...claimed, ...ready])];
+    saveClaimed(claimKey, next);
+    setClaimedMap((m) => ({ ...m, [claimKey]: next }));
+    popSound();
+    confetti();
   }
   const sq = selected != null ? board.squares[selected] : null;
   const initial = (mode === "demo" ? "demo" : data.user.username).slice(0, 1).toUpperCase();
@@ -154,12 +192,15 @@ export default function BingoApp({
           <button aria-label="Later" disabled={offset === 0} onClick={() => move(-1)}>
             ›
           </button>
-          {board.lines > 0 && (
-            <span className="bingo-chip" title={`${board.lines} full line${board.lines > 1 ? "s" : ""}`}>
-              BINGO{board.lines > 1 ? ` ×${board.lines}` : "!"}
+          {ready.length > 0 ? (
+            <button className="bingo-btn" onClick={callBingo}>
+              {fullCard ? "BINGO! Full card" : `BINGO!${ready.length > 1 ? ` ×${ready.length}` : ""}`}
+            </button>
+          ) : called.length > 0 ? (
+            <span className="bingo-chip" title={fullCard ? "Full card" : `${called.length} line${called.length > 1 ? "s" : ""}`}>
+              {fullCard ? "FULL CARD" : `BINGO${called.length > 1 ? ` ×${called.length}` : ""}`}
             </span>
-          )}
-          {board.id === "muscles" && board.filled === board.total && <span className="bingo-chip">FULL BODY!</span>}
+          ) : null}
         </div>
         <h1 className="title">
           My {board.title.toLowerCase()}: <em>{board.filled}/{board.total}</em>
@@ -170,7 +211,7 @@ export default function BingoApp({
           {board.squares.map((s, i) => (
             <button
               key={s.key}
-              className={["sq", s.done ? "done" : "miss", inLine.has(i) ? "line" : "", selected === i ? "sel" : ""].join(" ")}
+              className={["sq", s.done ? "done" : "miss", inLine.has(i) ? "line" : blinking.has(i) ? "ready" : "", selected === i ? "sel" : ""].join(" ")}
               onClick={() => setSelected(selected === i ? null : i)}
               aria-label={`${s.label}: ${s.done ? "stamped" : "empty"}`}
             >
@@ -194,6 +235,13 @@ export default function BingoApp({
                 {sq.hint}
               </>
             )
+          ) : ready.length > 0 ? (
+            <>
+              <b className="lime">
+                {fullCard ? "Full card!" : `${ready.length} line${ready.length > 1 ? "s" : ""} ready.`}
+              </b>{" "}
+              Hit BINGO! to call {ready.length > 1 ? "them" : "it"}.
+            </>
           ) : (
             board.nextUp && <NextUp text={board.nextUp} />
           )}

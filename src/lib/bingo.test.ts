@@ -7,6 +7,8 @@ import {
   convertLoad,
   encodeBoard,
   firstLetter,
+  completeLines,
+  effectiveLines,
   libraryMatchesLog,
   muscleBoard,
   oldestOffset,
@@ -173,4 +175,15 @@ test("non-English Hevy: no English library names in hints", () => {
   const en = [w("2", "2026-12-15T18:00:00", "Push", [["t1", "Bench Press (Barbell)", [[8, 80]]]])];
   assert.equal(libraryMatchesLog(en, templates), true);
   assert.match(alphabetBoard(en, templates, { range: "year", now: NOW }).squares.find((s) => s.label === "F")!.hint!, /Face Pull/);
+});
+
+test("callable lines: rows and columns, or the full card on boards without lines", () => {
+  const sets: [number, number | null][] = [1, 2, 3, 4, 5].map((r) => [r, 50]);
+  const reps = repBoard([w("1", "2026-12-01T18:00:00", "Row", [["t1", "Squat", sets]])], { unit: "kg", range: "month", now: NOW });
+  assert.deepEqual(completeLines(reps), [0], "first row (1-5) is complete");
+  assert.equal(effectiveLines(reps).length, 4 + 5);
+  const data = demoData(NOW);
+  const az = alphabetBoard(data.workouts, data.templates, { range: "year", now: NOW });
+  assert.equal(effectiveLines(az).length, 1);
+  assert.deepEqual(completeLines(az), [], "alphabet is not full in the demo");
 });
