@@ -1,7 +1,9 @@
 import { ImageResponse } from "next/og";
+import { cookies } from "next/headers";
 import { BOARD_META, isBoardId } from "@/lib/bingo.ts";
 import { verdict } from "@/lib/verdict.ts";
 import { ghostStatus } from "@/lib/ghost.ts";
+import { openSession, SESSION_COOKIE } from "@/lib/session.ts";
 
 // Share card. It receives which squares are filled (a string of 0s and 1s) and the small text under
 // each stamped square: an exercise name, a set count or a workout count. No dates or weights.
@@ -15,6 +17,27 @@ const GAP = 14;
 function nameFont(name: string): number {
   const longest = Math.max(0, ...name.split(/\s+/).map((w) => w.length));
   return longest > 12 ? Math.max(16, Math.floor((22 * 12) / longest)) : 22;
+}
+
+/**
+ * The signed-in user's Hevy profile picture as a data URL, or null. The address comes from the
+ * encrypted session (set from Hevy's token response), never from the request, so a card can't be
+ * made to show someone else's picture or to fetch an arbitrary address.
+ */
+async function profilePicture(): Promise<string | null> {
+  const session = await openSession((await cookies()).get(SESSION_COOKIE)?.value);
+  const src = session?.profilePic;
+  if (!src || !src.startsWith("https://")) return null;
+  try {
+    const res = await fetch(src, { signal: AbortSignal.timeout(3000) });
+    const type = res.headers.get("content-type")?.split(";")[0] ?? "";
+    if (!res.ok || !/^image\/(jpeg|png|gif)$/.test(type)) return null;
+    const bytes = await res.arrayBuffer();
+    if (bytes.byteLength > 2_000_000) return null;
+    return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+  } catch {
+    return null; // Slow or broken picture: the card goes out without it.
+  }
 }
 
 export async function GET(request: Request) {
@@ -40,6 +63,9 @@ export async function GET(request: Request) {
           return clean.length > 26 ? `${clean.slice(0, 25).trimEnd()}…` : clean;
         })
       : null;
+
+  // Only real boards ask for the picture (demo cards never show one).
+  const pic = url.searchParams.get("me") === "1" ? await profilePicture() : null;
 
   const filled = [...s].filter((c) => c === "1").length;
   const total = meta.labels.length;
@@ -87,8 +113,21 @@ export async function GET(request: Request) {
           {range && <div style={{ marginLeft: "auto", fontSize: 30, fontWeight: 700, opacity: 0.9 }}>{range}</div>}
         </div>
 
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginTop: 34 }}>
-          <div style={{ fontSize: 76, fontWeight: 900, lineHeight: 1 }}>{`My ${meta.title}`}</div>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, marginTop: 34 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+            {pic && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={pic}
+                alt=""
+                width={72}
+                height={72}
+                style={{ borderRadius: 36, border: "4px solid #c6f432", objectFit: "cover" }}
+              />
+            )}
+            {/* A little smaller next to the picture, so long titles keep clear of the count. */}
+            <div style={{ fontSize: pic ? 66 : 76, fontWeight: 900, lineHeight: 1 }}>{`My ${meta.title}`}</div>
+          </div>
           <div style={{ fontSize: 76, fontWeight: 900, lineHeight: 1, color: "#c6f432" }}>
             {`${filled}/${total}`}
           </div>
@@ -167,7 +206,8 @@ export async function GET(request: Request) {
     {
       width: W,
       height: H,
-      headers: { "Cache-Control": "public, max-age=86400, immutable" },
+      // A card with a face on it is personal: browsers may keep it, shared caches (the CDN) may not.
+      headers: { "Cache-Control": `${pic ? "private" : "public"}, max-age=86400, immutable` },
     },
   );
 }

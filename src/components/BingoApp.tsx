@@ -128,6 +128,8 @@ export default function BingoApp({
 
   function cardUrl(b: Board) {
     const q = new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label });
+    // Real boards ask for the Hevy profile picture; the server reads it from the session.
+    if (mode !== "demo" && data.user.profilePic) q.set("me", "1");
     // Each stamped tile's small text (exercise, set count or workout count), as in the app.
     q.set("n", b.squares.map((sq) => (sq.done ? (sq.sub ?? "") : "").replace(/\|/g, "/")).join("|"));
     return `/api/card?${q}`;
