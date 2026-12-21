@@ -186,6 +186,7 @@ a { color: inherit; }
   background: var(--shade); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); transform: rotate(-2deg);
 }
 .invite .share { margin-top: 16px; }
+.share-note { margin-top: 8px; text-align: center; font-size: 13px; font-weight: 700; color: var(--lime); }
 .invite-later { margin-top: 6px; padding: 10px; width: 100%; font-weight: 800; color: var(--soft); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.92); } }

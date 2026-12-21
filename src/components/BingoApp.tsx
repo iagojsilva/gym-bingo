@@ -16,6 +16,7 @@ import {
 } from "@/lib/bingo.ts";
 import type { BingoData } from "@/lib/types.ts";
 import { confetti, popSound } from "@/lib/celebrate.ts";
+import { preloadCard, shareCard } from "@/lib/shareCard.ts";
 
 // Called lines are remembered per user, board and period in this browser.
 function loadClaimed(key: string): number[] {
@@ -60,6 +61,8 @@ export default function BingoApp({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
+  // A note about the last share attempt, for the card it was about.
+  const [shareNote, setShareNote] = useState<{ url: string; text: string } | null>(null);
   const [invite, setInvite] = useState<{ title: string; text: string; card: string; board: Board } | null>(null);
   const [picFailed, setPicFailed] = useState(false);
   const [claimedMap, setClaimedMap] = useState<Record<string, number[]>>({});
@@ -103,6 +106,7 @@ export default function BingoApp({
       ? `Your whole ${board.title} card, ${period.phrase}.`
       : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
     const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board), board };
+    preloadCard(snapshot.card).catch(() => {});
     window.setTimeout(() => setInvite(snapshot), 1100);
   }
   const sq = selected != null ? board.squares[selected] : null;
@@ -125,23 +129,35 @@ export default function BingoApp({
     return `/api/card?${q}`;
   }
 
-  async function share(b: Board) {
+  // Preload the card for the board on screen, so Share opens the share sheet without waiting.
+  const currentCard = cardUrl(board);
+  useEffect(() => {
+    const t = window.setTimeout(() => preloadCard(currentCard).catch(() => {}), 600);
+    return () => window.clearTimeout(t);
+  }, [currentCard]);
+
+  /** Returns false when the user needs to tap Share again. */
+  async function share(b: Board, url = cardUrl(b)): Promise<boolean> {
     setSharing(true);
+    setShareNote(null);
     try {
-      const blob = await (await fetch(cardUrl(b))).blob();
-      const file = new File([blob], `gym-bingo-${b.id}.png`, { type: "image/png" });
-      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (nav.canShare?.({ files: [file] })) {
-        await nav.share({ files: [file], title: `My ${b.title}, ${period.phrase}: ${b.filled}/${b.total}` });
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = file.name;
-        a.click();
-        URL.revokeObjectURL(a.href);
+      const title = `My ${b.title}, ${period.phrase}: ${b.filled}/${b.total}`;
+      const outcome = await shareCard(url, {
+        fileName: `gym-bingo-${b.id}.png`,
+        title,
+        text: `${title} on Gym Bingo`,
+      });
+      if (outcome === "retry") {
+        setShareNote({ url, text: "Your card is ready. Tap share again." });
+        return false;
       }
+      if (outcome === "downloaded") {
+        setShareNote({ url, text: "This browser can't open the share sheet, so your card was saved instead." });
+      }
+      return true;
     } catch {
-      // Share sheet dismissed: nothing to do.
+      setShareNote({ url, text: "Couldn't make your card. Try again in a moment." });
+      return false;
     } finally {
       setSharing(false);
     }
@@ -268,6 +284,11 @@ export default function BingoApp({
         <button className="share" onClick={() => share(board)} disabled={sharing}>
           {sharing ? "Making your card…" : "Share this board"}
         </button>
+        {!invite && shareNote?.url === currentCard && (
+          <p className="share-note" role="status">
+            {shareNote.text}
+          </p>
+        )}
         <p className="extra center">
           {totals.filled}/{totals.total} squares across all four boards, {period.phrase}
         </p>
@@ -300,9 +321,9 @@ export default function BingoApp({
           text={invite.text}
           card={invite.card}
           sharing={sharing}
+          note={shareNote?.url === invite.card ? shareNote.text : null}
           onShare={async () => {
-            await share(invite.board);
-            setInvite(null);
+            if (await share(invite.board, invite.card)) setInvite(null);
           }}
           onClose={() => setInvite(null)}
         />
@@ -316,6 +337,7 @@ function ShareInvite({
   text,
   card,
   sharing,
+  note,
   onShare,
   onClose,
 }: {
@@ -323,6 +345,7 @@ function ShareInvite({
   text: string;
   card: string;
   sharing: boolean;
+  note: string | null;
   onShare: () => void;
   onClose: () => void;
 }) {
@@ -350,6 +373,11 @@ function ShareInvite({
         <button ref={shareRef} className="share" onClick={onShare} disabled={sharing}>
           {sharing ? "Making your card…" : "Share my board"}
         </button>
+        {note && (
+          <p className="share-note" role="status">
+            {note}
+          </p>
+        )}
         <button className="invite-later" onClick={onClose}>
           Not now
         </button>
