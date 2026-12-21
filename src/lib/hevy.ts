@@ -15,6 +15,9 @@ const AUTH = "https://hevy.com";
 const USER_TTL = 30 * 24 * 60 * 60; // keep a user's summaries for 30 days max
 const TEMPLATE_TTL = 24 * 60 * 60;
 const RESYNC_AFTER_MS = 2 * 60 * 1000;
+// "Sync with Hevy" skips the wait above, but at most this often per user: Hevy's rate limit is
+// shared by everyone using this server, so one person can't spend it for all.
+const FORCE_MIN_MS = 30 * 1000;
 const MAX_WORKOUT_PAGES = 300; // 3,000 workouts; protects the shared rate limit
 
 export class HevyError extends Error {
@@ -265,7 +268,10 @@ async function sync(
       builtinTemplates(token),
     ]);
     rec = { workouts, weightUnit: unit, customTemplates: tpl.custom, syncedAt: now.toISOString() };
-  } else if (opts.force || now.getTime() - new Date(rec.syncedAt).getTime() > RESYNC_AFTER_MS) {
+  } else if (
+    (opts.force && now.getTime() - new Date(rec.syncedAt).getTime() > FORCE_MIN_MS) ||
+    now.getTime() - new Date(rec.syncedAt).getTime() > RESYNC_AFTER_MS
+  ) {
     const since = new Date(new Date(rec.syncedAt).getTime() - 5 * 60 * 1000).toISOString();
     rec = { ...rec, workouts: await applyEvents(token, since, rec.workouts), syncedAt: now.toISOString() };
   }
