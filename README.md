@@ -1,5 +1,7 @@
 # Gym Bingo
 
+**Live:** https://gym-bingo.vercel.app · [try the demo](https://gym-bingo.vercel.app/demo)
+
 Your Hevy training as a bingo card. Connect Hevy and every set you've ever logged stamps a square:
 
 - **Rep Bingo**: a working set of every rep count from 1 to 20 (warm-ups don't count). Rows and columns make BINGO lines.
@@ -40,4 +42,4 @@ Put the client ID and secret in `.env.local`, plus a `SESSION_SECRET` of 32+ ran
 
 ## Deploy
 
-Any Node host works; Vercel is the simplest. Set the same environment variables, set `APP_URL` to the public URL, and add `<APP_URL>/api/auth/callback` as a redirect URI in the Hevy developer portal.
+The live site is on Vercel and deploys automatically on every push to `main`. Any Node host works. Set the same environment variables, set `APP_URL` to the public URL, and add `<APP_URL>/api/auth/callback` as a redirect URI in the Hevy developer portal.
