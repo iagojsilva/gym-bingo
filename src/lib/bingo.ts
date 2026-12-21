@@ -439,6 +439,7 @@ export function alphabetBoard(
   }
   const favEquipment = [...equipmentUse.entries()].sort((a, b) => b[1] - a[1]).map(([e]) => e);
   const everTitles = new Set([...ever.values()].flatMap((m) => [...m.keys()]));
+  const useLibrary = libraryMatchesLog(workouts, templates);
 
   const squares: Square[] = LETTERS.map((letter) => {
     const m = inPeriod.get(letter);
@@ -457,7 +458,7 @@ export function alphabetBoard(
       };
     }
     const mine = [...(ever.get(letter)?.entries() ?? [])].sort((a, b) => b[1].count - a[1].count).map(([t]) => t);
-    const lib = templates
+    const lib = (useLibrary ? templates : [])
       .filter((t) => !t.custom && firstLetter(t.title) === letter && !everTitles.has(t.title))
       .sort((a, b) => rank(favEquipment, a.equipment) - rank(favEquipment, b.equipment))
       .map((t) => t.title);
@@ -472,12 +473,16 @@ export function alphabetBoard(
         ? `Your ${letter}: ${options.join(", ")}.`
         : options.length
           ? `Try ${options.join(", ")}.`
-          : `No exercise in your library starts with ${letter}. A custom one counts. We won't judge. (We will.)`,
+          : useLibrary
+            ? `No exercise in your library starts with ${letter}. A custom one counts. We won't judge. (We will.)`
+            : `Nothing you've logged starts with ${letter}. Search Hevy's exercise list for one, or make a custom one.`,
       quip: mine.length
         ? `You know ${shortTitle(mine[0])}. It misses you.`
         : options.length
           ? `You've been ghosting ${letter}.`
-          : `${letter} is the final boss.`,
+          : useLibrary
+            ? `${letter} is the final boss.`
+            : `You've been ghosting ${letter}.`,
     };
   });
 
@@ -503,6 +508,26 @@ function rank(order: string[], value: string): number {
   return i === -1 ? order.length : i;
 }
 
+/**
+ * The API returns the exercise library in English, but logged workouts carry the names from the
+ * user's Hevy language. When those differ, library titles make misleading hints (an English name
+ * can start with a different letter), so only suggest exercises from the user's own history.
+ */
+export function libraryMatchesLog(workouts: WorkoutSummary[], templates: TemplateLite[]): boolean {
+  const byId = new Map(templates.map((t) => [t.id, t]));
+  let same = 0;
+  let different = 0;
+  for (const w of workouts.slice(0, 200)) {
+    for (const ex of w.exercises) {
+      const t = byId.get(ex.templateId);
+      if (!t || t.custom) continue;
+      if (t.title === ex.title) same++;
+      else different++;
+    }
+  }
+  return same >= different;
+}
+
 // ---------------------------------------------------------------------------
 // Muscle Map: every muscle group in one period
 // ---------------------------------------------------------------------------
@@ -525,6 +550,7 @@ export function muscleBoard(
   const b = period.end.getTime();
 
   const templateById = new Map(templates.map((t) => [t.id, t]));
+  const useLibrary = libraryMatchesLog(workouts, templates);
   const valid = new Set(MUSCLES.map((m) => m.key));
   const sets = new Map<string, { n: number; example: string }>();
   const byPeriod = new Map<number, Set<string>>();
@@ -566,7 +592,7 @@ export function muscleBoard(
       };
     }
     const mine = [...(history.get(key)?.entries() ?? [])].sort((x, y) => y[1] - x[1]).map(([t]) => t);
-    const lib = templates.filter((t) => t.primary === key && !t.custom).map((t) => t.title);
+    const lib = useLibrary ? templates.filter((t) => t.primary === key && !t.custom).map((t) => t.title) : [];
     const ideas = (mine.length ? mine : lib).slice(0, 2);
     return {
       key,
@@ -574,7 +600,9 @@ export function muscleBoard(
       done: false,
       count: 0,
       sub: "ghosted",
-      hint: ideas.length ? `${mine.length ? "Your usual" : "Try"}: ${ideas.join(" or ")}.` : "Any exercise that hits it counts.",
+      hint: ideas.length
+        ? `${mine.length ? "Your usual" : "Try"}: ${ideas.join(" or ")}.`
+        : `Any exercise that hits it counts. Hevy's exercise list can filter by ${label.toLowerCase()}.`,
       quip: MUSCLE_QUIPS[key] ?? `Your ${label.toLowerCase()} miss you.`,
     };
   });

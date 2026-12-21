@@ -1,8 +1,10 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { exchangeCode } from "@/lib/hevy.ts";
 import { SESSION_COOKIE, STATE_COOKIE, sealSession, sessionCookieOptions } from "@/lib/session.ts";
 
 export async function GET(request: Request) {
+  await connection();
   const url = new URL(request.url);
   const jar = await cookies();
   const expected = jar.get(STATE_COOKIE)?.value;

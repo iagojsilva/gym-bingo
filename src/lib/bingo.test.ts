@@ -7,6 +7,7 @@ import {
   convertLoad,
   encodeBoard,
   firstLetter,
+  libraryMatchesLog,
   muscleBoard,
   oldestOffset,
   periodFor,
@@ -151,4 +152,24 @@ test("week view only stamps this week's sets; hints still use all history", () =
   if (missing) assert.match(missing.hint!, /done it before/);
   assert.ok(oldestOffset("week", data.workouts, NOW) > 90);
   assert.equal(oldestOffset("year", data.workouts, NOW), 2);
+});
+
+test("non-English Hevy: no English library names in hints", () => {
+  const templates = [
+    { id: "t1", title: "Bench Press (Barbell)", primary: "chest", secondary: [], equipment: "barbell", custom: false },
+    { id: "t2", title: "Face Pull", primary: "shoulders", secondary: [], equipment: "cable", custom: false },
+    { id: "t3", title: "Lying Neck Extension", primary: "neck", secondary: [], equipment: "plate", custom: false },
+  ];
+  const logged = [w("1", "2026-12-15T18:00:00", "Treino", [["t1", "Supino Reto (Barra)", [[8, 80]]]])];
+  assert.equal(libraryMatchesLog(logged, templates), false);
+  const az = alphabetBoard(logged, templates, { range: "year", now: NOW });
+  const f = az.squares.find((s) => s.label === "F")!;
+  assert.doesNotMatch(f.hint!, /Face Pull/);
+  assert.match(f.hint!, /Search Hevy's exercise list/);
+  const mm = muscleBoard(logged, templates, { unit: "kg", range: "year", now: NOW });
+  assert.doesNotMatch(mm.squares.find((s) => s.key === "neck")!.hint!, /Lying Neck/);
+  // English Hevy keeps library suggestions.
+  const en = [w("2", "2026-12-15T18:00:00", "Push", [["t1", "Bench Press (Barbell)", [[8, 80]]]])];
+  assert.equal(libraryMatchesLog(en, templates), true);
+  assert.match(alphabetBoard(en, templates, { range: "year", now: NOW }).squares.find((s) => s.label === "F")!.hint!, /Face Pull/);
 });
