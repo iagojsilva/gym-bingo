@@ -80,7 +80,9 @@ export default function BingoApp({
   // BingoApp only renders on the client (after data loads), so reading localStorage here is safe.
   const who = mode === "demo" ? "demo" : data.user.username;
   const claimKey = `gb:called:v1:${who}:${board.id}:${range}:${period.start.getTime()}`;
-  const claimed = new Set(claimedMap[claimKey] ?? loadClaimed(claimKey));
+  // The demo never saves calls, so a refresh brings the BINGO button back for testing.
+  const persist = mode === "live";
+  const claimed = new Set(claimedMap[claimKey] ?? (persist ? loadClaimed(claimKey) : []));
   const lines = effectiveLines(board);
   const complete = completeLines(board);
   const called = complete.filter((i) => claimed.has(i));
@@ -91,7 +93,7 @@ export default function BingoApp({
 
   function callBingo() {
     const next = [...new Set([...claimed, ...ready])];
-    saveClaimed(claimKey, next);
+    if (persist) saveClaimed(claimKey, next);
     setClaimedMap((m) => ({ ...m, [claimKey]: next }));
     popSound();
     confetti();
