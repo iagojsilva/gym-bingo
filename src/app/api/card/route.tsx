@@ -86,13 +86,21 @@ export async function GET(request: Request) {
   const inCalled = new Set(calledLines.flat());
   const rows = Math.ceil(meta.labels.length / meta.cols);
   const gridH = rows * cellH + (rows - 1) * gap;
-  const stamps = calledLines.map((line) => {
-    if (line.length === meta.labels.length) return { kind: "full" as const, at: 0 };
-    const isRow = line.every((j) => Math.floor(j / meta.cols) === Math.floor(line[0] / meta.cols));
-    return isRow
-      ? { kind: "row" as const, at: Math.floor(line[0] / meta.cols) }
-      : { kind: "col" as const, at: line[0] % meta.cols };
-  });
+  // Every line called on a full board: one big stamp over the grid. Otherwise one stamp counting
+  // the lines, in the free end of the last row (A–Z, Muscles) or under the grid (Reps, Clock).
+  const fullCard = filled === total && calledLines.length === allLines.length;
+  const free = rows * meta.cols - total;
+  const lineStamp = !calledLines.length || fullCard
+    ? null
+    : free > 0
+      ? {
+          left: (meta.cols - free) * (size + gap),
+          top: (rows - 1) * (cellH + gap),
+          width: free * size + (free - 1) * gap,
+          height: cellH,
+          fontSize: free > 1 ? 54 : 40,
+        }
+      : { left: 0, top: gridH + 34, width: inner, height: 90, fontSize: 58 };
   // A playful one-liner picked from the card itself, e.g. "Q is ghosting you."
   const tagline = verdict(b, s);
 
@@ -208,25 +216,26 @@ export async function GET(request: Request) {
               </div>
             );
           })}
-          {stamps.some((st) => st.kind !== "full") && (
-            // Rows and columns: one stamp under the grid, counting the lines.
+          {lineStamp && (
             <div
               style={{
                 position: "absolute",
-                left: 0,
-                top: gridH + 34,
-                width: inner,
+                left: lineStamp.left,
+                top: lineStamp.top,
+                width: lineStamp.width,
+                height: lineStamp.height,
                 display: "flex",
+                alignItems: "center",
                 justifyContent: "center",
               }}
             >
               <div
                 style={{
                   display: "flex",
-                  padding: "6px 30px",
-                  fontSize: 58,
+                  padding: lineStamp.fontSize < 50 ? "4px 18px" : "6px 30px",
+                  fontSize: lineStamp.fontSize,
                   fontWeight: 900,
-                  letterSpacing: 6,
+                  letterSpacing: lineStamp.fontSize < 50 ? 2 : 6,
                   color: "#2a1450",
                   background: "#c6f432",
                   borderRadius: 18,
@@ -234,16 +243,13 @@ export async function GET(request: Request) {
                   boxShadow: "0 8px 24px rgba(30,8,60,0.45)",
                 }}
               >
-                {stamps.length > 1 ? `BINGO ×${stamps.length}` : "BINGO!"}
+                {calledLines.length > 1 ? `BINGO ×${calledLines.length}` : "BINGO!"}
               </div>
             </div>
           )}
-          {stamps
-            .filter((st) => st.kind === "full")
-            .map((_, k) => (
+          {fullCard && (
               // A full card gets a big tilted stamp, drawn over the squares.
               <div
-                key={`stamp-${k}`}
                 style={{
                   position: "absolute",
                   left: 0,
@@ -272,7 +278,7 @@ export async function GET(request: Request) {
                   BINGO!
                 </div>
               </div>
-            ))}
+          )}
         </div>
 
         <div

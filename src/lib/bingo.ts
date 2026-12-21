@@ -70,25 +70,28 @@ export interface BoardOptions {
 
 export const REP_LABELS = Array.from({ length: 20 }, (_, i) => String(i + 1));
 export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+// In themed rows of three (the board's columns), each one a BINGO line: see MUSCLE_ROWS.
 export const MUSCLES: { key: string; label: string }[] = [
   { key: "chest", label: "Chest" },
   { key: "shoulders", label: "Shoulders" },
   { key: "triceps", label: "Triceps" },
-  { key: "biceps", label: "Biceps" },
-  { key: "forearms", label: "Forearms" },
   { key: "lats", label: "Lats" },
   { key: "upper_back", label: "Upper back" },
-  { key: "traps", label: "Traps" },
-  { key: "lower_back", label: "Lower back" },
-  { key: "abdominals", label: "Abs" },
+  { key: "biceps", label: "Biceps" },
   { key: "quadriceps", label: "Quads" },
   { key: "hamstrings", label: "Hamstrings" },
   { key: "glutes", label: "Glutes" },
   { key: "calves", label: "Calves" },
   { key: "abductors", label: "Abductors" },
   { key: "adductors", label: "Adductors" },
+  { key: "traps", label: "Traps" },
+  { key: "forearms", label: "Forearms" },
   { key: "neck", label: "Neck" },
+  { key: "abdominals", label: "Abs" },
+  { key: "lower_back", label: "Lower back" },
 ];
+/** Names of the Muscle Map rows, in order. */
+export const MUSCLE_ROWS = ["Push", "Pull", "Legs", "Leg day extras", "The forgotten ones", "Core"];
 export const HOUR_LABELS = Array.from({ length: 24 }, (_, h) => hourLabel(h));
 
 export const BOARD_META: Record<
@@ -496,10 +499,10 @@ export function alphabetBoard(
     id: "az",
     title: "Gym Alphabet",
     emoji: "🔤",
-    subtitle: `An exercise for every letter, ${period.phrase}.`,
+    subtitle: `An exercise for every letter, ${period.phrase}. Every row of letters is a line.`,
     cols: 4,
     squares,
-    lineDefs: [],
+    lineDefs: lineDefsFor("az"),
     nextUp,
   });
 }
@@ -628,10 +631,10 @@ export function muscleBoard(
     id: "muscles",
     title: "Muscle Map",
     emoji: "💪",
-    subtitle: `Every muscle group, ${period.phrase}. The main muscle of each exercise counts.`,
+    subtitle: `Every muscle group, ${period.phrase}. The main muscle of each exercise counts. Rows: push, pull, legs, leg day extras, the forgotten ones, core.`,
     cols: 3,
     squares,
-    lineDefs: [],
+    lineDefs: lineDefsFor("muscles"),
     nextUp,
     extra: bestCount
       ? `Best ${noun} ever: ${bestCount}/${MUSCLES.length} (${periodName(kind, new Date(bestStart))}) · Full-body ${noun === "two months" ? "two-month blocks" : `${noun}s`}: ${fullPeriods}`
@@ -747,16 +750,38 @@ export function isBoardId(v: string | null): v is BoardId {
   return v === "reps" || v === "az" || v === "muscles" || v === "clock";
 }
 
-/** Lines a board can be called on. Boards without rows/columns (A–Z, Muscles) count the full card as one line. */
-/** A board's BINGO lines: rows and columns for Rep Bingo, rows for Gym Clock, none for the others. */
+/** Rows of `cols`, the last one shorter when the labels don't fill it. */
+function allRows(total: number, cols: number): number[][] {
+  return Array.from({ length: Math.ceil(total / cols) }, (_, r) =>
+    Array.from({ length: Math.min(cols, total - r * cols) }, (_, i) => r * cols + i),
+  );
+}
+
+/**
+ * A board's BINGO lines: rows and columns on Rep Bingo; rows on the others (Gym Clock: night,
+ * morning, afternoon, evening; Muscle Map: themed rows; Gym Alphabet: four letters at a time).
+ */
 export function lineDefsFor(id: BoardId): number[][] {
   const { cols, labels } = BOARD_META[id];
   if (id === "reps") return [...rowLines(labels.length, cols), ...colLines(labels.length, cols)];
   if (id === "clock") return rowLines(labels.length, cols);
-  return [];
+  return allRows(labels.length, cols);
 }
 
-/** Lines as they're called: boards without rows and columns have one line, the full card. */
+/** What each line is called, e.g. "Legs", "A–D", "Morning", "Row 1". */
+export function lineNamesFor(id: BoardId): string[] {
+  const { cols, labels } = BOARD_META[id];
+  if (id === "muscles") return MUSCLE_ROWS;
+  if (id === "clock") return ["Night", "Morning", "Afternoon", "Evening"];
+  if (id === "az") return allRows(labels.length, cols).map((r) => `${labels[r[0]]}–${labels[r[r.length - 1]]}`);
+  const rows = Math.floor(labels.length / cols);
+  return [
+    ...Array.from({ length: rows }, (_, r) => `${labels[r * cols]}–${labels[r * cols + cols - 1]}`),
+    ...Array.from({ length: cols }, (_, c) => `Column ${c + 1}`),
+  ];
+}
+
+/** Lines as they're called: boards without lines have one, the full card. */
 export function cardLinesFor(id: BoardId): number[][] {
   const defs = lineDefsFor(id);
   return defs.length ? defs : [BOARD_META[id].labels.map((_, i) => i)];

@@ -7,6 +7,7 @@ import {
   completeLines,
   effectiveLines,
   encodeBoard,
+  lineNamesFor,
   oldestOffset,
   periodFor,
   RANGES,
@@ -49,12 +50,15 @@ export default function BingoApp({
   onRefresh,
   onSignOut,
   refreshing,
+  now,
 }: {
   data: BingoData;
   mode: "demo" | "live";
   onRefresh?: () => void;
   onSignOut?: () => void;
   refreshing?: boolean;
+  /** The date the boards are for. Default: now. The demo pins one, so its year is always full. */
+  now?: Date;
 }) {
   const [tab, setTab] = useState<BoardId>("reps");
   const [range, setRange] = useState<RangeKind>("year");
@@ -67,11 +71,11 @@ export default function BingoApp({
   const [picFailed, setPicFailed] = useState(false);
   const [claimedMap, setClaimedMap] = useState<Record<string, number[]>>({});
 
-  const period = useMemo(() => periodFor({ range, offset }), [range, offset]);
-  const maxOffset = useMemo(() => oldestOffset(range, data.workouts), [range, data.workouts]);
+  const period = useMemo(() => periodFor({ range, offset, now }), [range, offset, now]);
+  const maxOffset = useMemo(() => oldestOffset(range, data.workouts, now), [range, data.workouts, now]);
   const boards = useMemo(
-    () => allBoards(data.workouts, data.templates, { unit: data.user.weightUnit, range, offset }),
-    [data, range, offset],
+    () => allBoards(data.workouts, data.templates, { unit: data.user.weightUnit, range, offset, now }),
+    [data, range, offset, now],
   );
   const board = boards[tab];
   const totals = Object.values(boards).reduce(
@@ -82,7 +86,9 @@ export default function BingoApp({
   // Lines: complete ones blink until BINGO is called; called ones stay highlighted.
   // BingoApp only renders on the client (after data loads), so reading localStorage here is safe.
   const who = mode === "demo" ? "demo" : data.user.username;
-  const claimKey = `gb:called:v1:${who}:${board.id}:${range}:${period.start.getTime()}`;
+  // v2 for A–Z and Muscles: their line 0 was the full card before they had rows.
+  const version = board.id === "az" || board.id === "muscles" ? "v2" : "v1";
+  const claimKey = `gb:called:${version}:${who}:${board.id}:${range}:${period.start.getTime()}`;
   // The demo never saves calls, so a refresh brings the BINGO button back for testing.
   const persist = mode === "live";
   const claimed = new Set(claimedMap[claimKey] ?? (persist ? loadClaimed(claimKey) : []));
@@ -92,7 +98,11 @@ export default function BingoApp({
   const ready = complete.filter((i) => !claimed.has(i));
   const inLine = new Set(called.flatMap((i) => lines[i]));
   const blinking = new Set(ready.flatMap((i) => lines[i]).filter((i) => !inLine.has(i)));
-  const fullCard = board.lineDefs.length === 0;
+  const fullCard = board.filled === board.total;
+  // Named lines read better than counts ("Legs and Core ready."); Rep Bingo's rows and columns don't.
+  const names = lineNamesFor(board.id);
+  const named = (ix: number[]) =>
+    board.id !== "reps" && ix.length <= 3 ? listOf(ix.map((i) => names[i])) : null;
 
   function callBingo() {
     const next = [...new Set([...claimed, ...ready])];
@@ -108,7 +118,7 @@ export default function BingoApp({
       ? `Demo ${board.title}: ${board.filled}/${board.total}, ${period.phrase}.`
       : fullCard
         ? `Your whole ${board.title} card, ${period.phrase}.`
-        : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
+        : `${named(ready) ?? `${ready.length} new line${ready.length > 1 ? "s" : ""}`} on your ${board.title}, ${period.phrase}.`;
     // The card shows every line called so far, including the ones just called.
     const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board, [...called, ...ready]), board };
     preloadCard(snapshot.card).catch(() => {});
@@ -294,7 +304,7 @@ export default function BingoApp({
           ) : ready.length > 0 ? (
             <>
               <b className="lime">
-                {fullCard ? "Full card!" : `${ready.length} line${ready.length > 1 ? "s" : ""} ready.`}
+                {fullCard ? "Full card!" : `${named(ready) ?? `${ready.length} line${ready.length > 1 ? "s" : ""}`} ready.`}
               </b>{" "}
               Hit BINGO! to call {ready.length > 1 ? "them" : "it"}.
             </>
@@ -425,4 +435,9 @@ function NextUp({ text }: { text: string }) {
       <b className="lime">{text.slice(0, cut + 1)}</b> {text.slice(cut + 2)}
     </>
   );
+}
+
+/** "Push", "Push and Legs", "Push, Pull and Legs". */
+function listOf(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }

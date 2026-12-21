@@ -9,14 +9,17 @@ import {
   firstLetter,
   completeLines,
   effectiveLines,
+  cardLinesFor,
   libraryMatchesLog,
+  lineNamesFor,
+  MUSCLES,
   muscleBoard,
   oldestOffset,
   periodFor,
   repBoard,
   roundLoad,
 } from "./bingo.ts";
-import { demoData } from "./demo.ts";
+import { demoData, demoNow } from "./demo.ts";
 import type { WorkoutSummary } from "./types.ts";
 
 const NOW = new Date("2026-12-17T15:00:00"); // a Thursday
@@ -79,13 +82,14 @@ test("first letter handles accents and leading symbols", () => {
 test("alphabet board suggests library exercises for missing letters", () => {
   const data = demoData(NOW);
   const b = alphabetBoard(data.workouts, data.templates, { range: "year", now: NOW });
-  const q = b.squares.find((s) => s.label === "Q")!;
-  const x = b.squares.find((s) => s.label === "X")!;
-  assert.equal(q.done, false);
-  assert.equal(x.done, false);
-  assert.match(x.hint!, /custom one counts/);
+  const z = b.squares.find((s) => s.label === "Z")!;
+  assert.equal(z.done, false);
+  assert.match(z.hint!, /Zercher Squat/);
   const b2 = b.squares.find((s) => s.label === "B")!;
   assert.equal(b2.done, true);
+  // No Z anywhere in the library: a custom exercise is the way.
+  const noZ = alphabetBoard(data.workouts, data.templates.filter((t) => !t.title.startsWith("Z")), { range: "year", now: NOW });
+  assert.match(noZ.squares.find((s) => s.label === "Z")!.hint!, /custom one counts/);
 });
 
 test("muscle board covers only the selected week", () => {
@@ -113,12 +117,8 @@ test("clock board uses local start hour", () => {
 test("demo data produces lively but unfinished boards", () => {
   const data = demoData(NOW);
   const boards = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
-  assert.equal(boards.reps.filled, 17, "13, 17, 19 should be missing in demo");
-  assert.deepEqual(
-    boards.reps.squares.filter((s) => !s.done).map((s) => s.label),
-    ["13", "17", "19"],
-  );
-  assert.ok(boards.az.filled >= 22 && boards.az.filled <= 24, `az=${boards.az.filled}`);
+  assert.deepEqual(boards.reps.squares.filter((s) => !s.done).map((s) => s.label), ["19"]);
+  assert.ok(boards.az.filled >= 22 && boards.az.filled < 26, `az=${boards.az.filled}`);
   assert.ok(boards.clock.filled >= 12 && boards.clock.filled < 24, `clock=${boards.clock.filled}`);
   assert.equal(encodeBoard(boards.reps).length, 20);
 });
@@ -177,15 +177,16 @@ test("non-English Hevy: no English library names in hints", () => {
   assert.match(alphabetBoard(en, templates, { range: "year", now: NOW }).squares.find((s) => s.label === "F")!.hint!, /Face Pull/);
 });
 
-test("callable lines: rows and columns, or the full card on boards without lines", () => {
+test("callable lines: rows and columns on Rep Bingo, rows of letters on A–Z", () => {
   const sets: [number, number | null][] = [1, 2, 3, 4, 5].map((r) => [r, 50]);
   const reps = repBoard([w("1", "2026-12-01T18:00:00", "Row", [["t1", "Squat", sets]])], { unit: "kg", range: "month", now: NOW });
   assert.deepEqual(completeLines(reps), [0], "first row (1-5) is complete");
   assert.equal(effectiveLines(reps).length, 4 + 5);
   const data = demoData(NOW);
   const az = alphabetBoard(data.workouts, data.templates, { range: "year", now: NOW });
-  assert.equal(effectiveLines(az).length, 1);
-  assert.deepEqual(completeLines(az), [], "alphabet is not full in the demo");
+  assert.equal(effectiveLines(az).length, 7);
+  const z = az.squares.findIndex((s) => s.label === "Z");
+  assert.ok(!completeLines(az).some((i) => effectiveLines(az)[i].includes(z)), "Y–Z isn't complete while Z is a ghost");
 });
 
 test("share card verdicts fit one line and stay the same for the same card", async () => {
@@ -225,7 +226,7 @@ test("ghost statuses fit the smallest tile and stay put", async () => {
 });
 
 test("share cards and boards agree on where the BINGO lines are", async () => {
-  const { lineDefsFor, cardLinesFor } = await import("./bingo.ts");
+  const { lineDefsFor } = await import("./bingo.ts");
   const data = demoData(NOW);
   const boards = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now: NOW });
   for (const b of Object.values(boards)) {
@@ -234,5 +235,34 @@ test("share cards and boards agree on where the BINGO lines are", async () => {
   }
   assert.equal(cardLinesFor("reps").length, 9, "4 rows and 5 columns");
   assert.equal(cardLinesFor("clock").length, 4, "4 rows");
-  assert.equal(cardLinesFor("az").length, 1, "the full card");
+  assert.equal(cardLinesFor("az").length, 7, "A–D … U–X, then Y–Z");
+  assert.equal(cardLinesFor("muscles").length, 6, "push, pull, legs, leg day extras, the forgotten ones, core");
+  assert.deepEqual(cardLinesFor("az").at(-1), [24, 25]);
+  assert.deepEqual(lineNamesFor("az").at(-1), "Y–Z");
+  assert.equal(lineNamesFor("muscles").length, cardLinesFor("muscles").length);
+  assert.equal(lineNamesFor("reps").length, 9);
+  assert.equal(lineNamesFor("clock").length, 4);
+});
+
+test("muscle rows group the muscles by theme", () => {
+  const rows = cardLinesFor("muscles").map((r) => r.map((i) => MUSCLES[i].key));
+  assert.deepEqual(rows[0], ["chest", "shoulders", "triceps"], "Push");
+  assert.deepEqual(rows[1], ["lats", "upper_back", "biceps"], "Pull");
+  assert.deepEqual(rows[2], ["quadriceps", "hamstrings", "glutes"], "Legs");
+  assert.equal(new Set(MUSCLES.map((m) => m.key)).size, 17);
+});
+
+test("the demo opens with every BINGO line it can, one ghost per board", () => {
+  const now = demoNow();
+  const data = demoData(now);
+  const boards = allBoards(data.workouts, data.templates, { unit: "kg", range: "year", now });
+  const ghosts = (b: { squares: { done: boolean; label: string }[] }) => b.squares.filter((s) => !s.done).map((s) => s.label);
+  assert.deepEqual(ghosts(boards.reps), ["19"]);
+  assert.deepEqual(ghosts(boards.az), ["Z"]);
+  assert.deepEqual(ghosts(boards.muscles), ["Neck"]);
+  assert.deepEqual(ghosts(boards.clock), ["12am", "1am", "2am", "3am", "4am"]);
+  assert.equal(completeLines(boards.reps).length, 7);
+  assert.equal(completeLines(boards.az).length, 6);
+  assert.equal(completeLines(boards.muscles).length, 5);
+  assert.equal(completeLines(boards.clock).length, 3);
 });

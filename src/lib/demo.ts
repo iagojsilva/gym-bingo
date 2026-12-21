@@ -3,6 +3,14 @@ import type { BingoData, ExerciseSummary, TemplateLite, WorkoutSummary } from ".
 // A made-up lifter with ~2 years of history, used for the demo and for development.
 // Deterministic: the same date always produces the same data.
 
+/**
+ * The demo's "today": a fixed Friday evening late in the year, so "This year" is always full of
+ * BINGO lines, whenever someone visits (even in January). Built in the visitor's time zone.
+ */
+export function demoNow(): Date {
+  return new Date(2026, 11, 18, 20, 30);
+}
+
 type T = [id: string, title: string, primary: string, secondary: string[], equipment: string];
 
 const LIB: T[] = [
@@ -61,6 +69,8 @@ const LIB: T[] = [
   ["d52", "Incline Bench Press (Barbell)", "chest", ["shoulders"], "barbell"],
   ["d53", "Iso-Lateral Row (Machine)", "upper_back", ["lats"], "machine"],
   ["d54", "Y Raise (Dumbbell)", "shoulders", ["upper_back"], "dumbbell"],
+  ["d55", "Quarter Squat (Barbell)", "quadriceps", ["glutes"], "barbell"],
+  ["d56", "X Band Walk", "abductors", ["glutes"], "other"],
 ];
 
 export const DEMO_TEMPLATES: TemplateLite[] = LIB.map(([id, title, primary, secondary, equipment]) => ({
@@ -149,7 +159,6 @@ const SPLITS: { name: string; slots: Slot[] }[] = [
 const RARE: Slot[] = [
   ["Muscle Up", 0, [[3, 3], [2, 2, 2]]],
   ["Nordic Hamstring Curl", 0, [[5, 5], [6, 6]]],
-  ["Zercher Squat", 60, [[5, 5, 5]]],
   ["Wrist Curl (Barbell)", 20, [[15, 15], [20, 20]]],
   ["Hip Adduction (Machine)", 50, [[15, 15]]],
   ["Y Raise (Dumbbell)", 4, [[12, 12]]],
@@ -237,6 +246,32 @@ export function demoWorkouts(now: Date = new Date()): WorkoutSummary[] {
     s.setDate(s.getDate() - ago);
     s.setHours(hour, 15, 0, 0);
     out.push({ id: `demo-odd-${ago}`, title: hour < 8 ? "Early Session" : "Late Session", start: s.toISOString(), exercises: buildExercises(SPLITS[3], r, 0.95, false) });
+  }
+
+  // The showcase: sessions that fill every square but one per board (19 reps, Z, neck and the small
+  // hours stay ghosts), so the demo opens with as many BINGO lines as it can. Days ago, hour, title,
+  // and [exercise, kg (0 = bodyweight), reps of each set].
+  const SHOWCASE: [number, number, string, [string, number, number[]][]][] = [
+    [10, 8, "Morning Accessories", [["Quarter Squat (Barbell)", 100, [13, 13, 13]], ["Back Extension (Hyperextension)", 0, [15, 15]], ["Hip Adduction (Machine)", 50, [17, 17]]]],
+    [17, 13, "Lunch Pump", [["X Band Walk", 0, [20, 20]], ["Y Raise (Dumbbell)", 4, [12, 12]], ["Nordic Hamstring Curl", 0, [5, 5]], ["Good Morning (Barbell)", 50, [10, 10]]]],
+    [24, 22, "Late Session", [["Muscle Up", 0, [3, 3]], ["Wrist Curl (Barbell)", 20, [15, 15]], ["Shrug (Dumbbell)", 30, [12, 12]]]],
+    [31, 14, "Afternoon Arms", [["Preacher Curl (Barbell)", 25, [10, 10]], ["Triceps Pushdown", 25, [12, 12]]]],
+    [38, 23, "Late Session", [["Hip Abduction (Machine)", 40, [15, 15]], ["Standing Calf Raise (Machine)", 70, [20, 20]], ["Jump Squat", 0, [10, 10]]]],
+  ];
+  for (const [ago, hour, title, list] of SHOWCASE) {
+    const s = new Date(today);
+    s.setDate(s.getDate() - ago);
+    s.setHours(hour, 20, 0, 0);
+    out.push({
+      id: `demo-show-${ago}`,
+      title,
+      start: s.toISOString(),
+      exercises: list.map(([name, kg, reps]) => ({
+        templateId: byTitle.get(name)!.id,
+        title: name,
+        sets: reps.map((n) => ({ type: "normal" as const, reps: n, weightKg: kg || null, durationS: null })),
+      })),
+    });
   }
 
   const latest = new Date(now.getTime() - 60 * 60 * 1000);
