@@ -3,9 +3,9 @@
 **Live:** https://gym-bingo.vercel.app · [try the demo](https://gym-bingo.vercel.app/demo)
 
 <p align="center">
-  <img src="submission/1-rep-bingo.png" width="260" alt="Rep Bingo at 17/20 with four completed lines and a BINGO ×4 button">
-  <img src="submission/2-bingo-celebration.png" width="260" alt="Confetti after calling BINGO ×4, with an invite to share the board">
-  <img src="submission/3-gym-alphabet.png" width="260" alt="Gym Alphabet at 23/26 with the A square opened">
+  <img src="docs/screenshots/1-rep-bingo.png" width="260" alt="Rep Bingo at 17/20 with four completed lines and a BINGO ×4 button">
+  <img src="docs/screenshots/2-bingo-celebration.png" width="260" alt="Confetti after calling BINGO ×4, with an invite to share the board">
+  <img src="docs/screenshots/3-gym-alphabet.png" width="260" alt="Gym Alphabet at 23/26 with the A square opened">
 </p>
 
 Your Hevy training as a bingo card. Connect Hevy and every set you've ever logged stamps a square:
