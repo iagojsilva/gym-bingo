@@ -168,3 +168,25 @@ a { color: inherit; }
 .prose h2 { margin-top: 18px; font-size: 17px; font-weight: 900; }
 .prose p { margin-top: 6px; line-height: 1.55; color: var(--soft); font-size: 15px; }
 .back { font-weight: 800; text-decoration: none; color: var(--lime); }
+
+/* share invite after BINGO (below the confetti layer, which is z-index 9999) */
+.invite-backdrop {
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 20px;
+  background: rgba(14, 6, 32, .55); backdrop-filter: blur(3px); animation: fade .25s ease-out;
+}
+.invite {
+  width: min(340px, 100%); text-align: center; padding: 22px 20px 14px; border-radius: 28px;
+  background: linear-gradient(170deg, var(--pink) 0%, var(--violet) 70%, var(--deep) 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5); animation: rise .45s cubic-bezier(.2, 1.4, .4, 1);
+}
+.invite h2 { font-size: 34px; font-weight: 900; color: var(--lime); letter-spacing: -.01em; }
+.invite p { margin-top: 6px; color: #fff; font-size: 15px; line-height: 1.4; }
+.invite-card {
+  display: block; margin: 14px auto 0; width: 216px; height: 270px; border-radius: 16px;
+  background: var(--shade); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); transform: rotate(-2deg);
+}
+.invite .share { margin-top: 16px; }
+.invite-later { margin-top: 6px; padding: 10px; width: 100%; font-weight: 800; color: var(--soft); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.92); } }
+@media (prefers-reduced-motion: reduce) { .invite, .invite-backdrop { animation: none; } }

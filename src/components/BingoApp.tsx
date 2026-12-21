@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   allBoards,
   completeLines,
@@ -60,6 +60,7 @@ export default function BingoApp({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [invite, setInvite] = useState<{ title: string; text: string; card: string; board: Board } | null>(null);
   const [picFailed, setPicFailed] = useState(false);
   const [claimedMap, setClaimedMap] = useState<Record<string, number[]>>({});
 
@@ -94,6 +95,13 @@ export default function BingoApp({
     setClaimedMap((m) => ({ ...m, [claimKey]: next }));
     popSound();
     confetti();
+    // Halfway through the confetti, invite them to share the board they just completed.
+    const title = fullCard ? "Full card!" : `BINGO${ready.length > 1 ? ` ×${ready.length}` : "!"}`;
+    const what = fullCard
+      ? `Your whole ${board.title} card, ${period.phrase}.`
+      : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
+    const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board), board };
+    window.setTimeout(() => setInvite(snapshot), 1100);
   }
   const sq = selected != null ? board.squares[selected] : null;
   const initial = (mode === "demo" ? "demo" : data.user.username).slice(0, 1).toUpperCase();
@@ -108,11 +116,14 @@ export default function BingoApp({
     setSelected(null);
   }
 
+  function cardUrl(b: Board) {
+    return `/api/card?${new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label })}`;
+  }
+
   async function share(b: Board) {
     setSharing(true);
     try {
-      const q = new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label });
-      const blob = await (await fetch(`/api/card?${q}`)).blob();
+      const blob = await (await fetch(cardUrl(b))).blob();
       const file = new File([blob], `gym-bingo-${b.id}.png`, { type: "image/png" });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] })) {
@@ -278,7 +289,67 @@ export default function BingoApp({
           <Link href="/privacy">Privacy</Link>
         </p>
       </footer>
+      {invite && (
+        <ShareInvite
+          title={invite.title}
+          text={invite.text}
+          card={invite.card}
+          sharing={sharing}
+          onShare={async () => {
+            await share(invite.board);
+            setInvite(null);
+          }}
+          onClose={() => setInvite(null)}
+        />
+      )}
     </main>
+  );
+}
+
+function ShareInvite({
+  title,
+  text,
+  card,
+  sharing,
+  onShare,
+  onClose,
+}: {
+  title: string;
+  text: string;
+  card: string;
+  sharing: boolean;
+  onShare: () => void;
+  onClose: () => void;
+}) {
+  const shareRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => shareRef.current?.focus(), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="invite-backdrop" onClick={onClose}>
+      <div
+        className="invite"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="invite-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="invite-title">{title}</h2>
+        <p>{text}</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="invite-card" src={card} alt="Your board as a share card" width={216} height={270} />
+        <button ref={shareRef} className="share" onClick={onShare} disabled={sharing}>
+          {sharing ? "Making your card…" : "Share my board"}
+        </button>
+        <button className="invite-later" onClick={onClose}>
+          Not now
+        </button>
+      </div>
+    </div>
   );
 }
 
