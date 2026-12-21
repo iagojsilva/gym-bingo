@@ -5,7 +5,8 @@ import "server-only";
 // and only fetch what changed since the last visit.
 //
 // Default: in-memory (fine for one server / local dev).
-// Production on serverless: set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.
+// Production on serverless: Upstash Redis, via UPSTASH_REDIS_REST_URL / _TOKEN, or the
+// KV_REST_API_URL / KV_REST_API_TOKEN names that Vercel's Upstash integration sets.
 
 export interface Store {
   get<T>(key: string): Promise<T | null>;
@@ -72,8 +73,8 @@ const g = globalThis as unknown as { __gbStore?: Store };
 
 export function store(): Store {
   if (!g.__gbStore) {
-    const url = process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
     g.__gbStore = url && token ? new UpstashStore(url, token) : new MemoryStore();
   }
   return g.__gbStore;
