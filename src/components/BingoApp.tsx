@@ -114,41 +114,19 @@ export default function BingoApp({
               initial
             )}
           </span>
-          <div>
-            <div className="handle">{mode === "demo" ? "@demo.lifter" : `@${data.user.username}`}</div>
-            <div className="synced">
-              {mode === "demo" ? "made-up data" : `✓ Hevy synced · ${data.workouts.length} workouts`}
-            </div>
-          </div>
+          <div className="handle">{mode === "demo" ? "@demo.lifter" : `@${data.user.username}`}</div>
         </div>
-        <span className="brand-chip">● Gym Bingo</span>
+        <label className="range-pick">
+          <span className="sr-only">Period</span>
+          <select value={range} onChange={(e) => pickRange(e.target.value as RangeKind)}>
+            {RANGES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </header>
-
-      <div className="ranges" role="radiogroup" aria-label="Period">
-        {RANGES.map((r) => (
-          <button
-            key={r.id}
-            role="radio"
-            aria-checked={range === r.id}
-            className={range === r.id ? "on" : ""}
-            onClick={() => pickRange(r.id)}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-      <div className="period">
-        <button aria-label="Earlier" disabled={offset >= maxOffset} onClick={() => move(1)}>
-          ‹
-        </button>
-        <div>
-          <b>{period.label}</b>
-          <span>{period.dates}</span>
-        </div>
-        <button aria-label="Later" disabled={offset === 0} onClick={() => move(-1)}>
-          ›
-        </button>
-      </div>
 
       <nav className="tabs" role="tablist">
         {TABS.map((t) => (
@@ -163,30 +141,30 @@ export default function BingoApp({
             }}
           >
             {t.label}
-            <span className="count">
-              {boards[t.id].filled}/{boards[t.id].total}
-            </span>
           </button>
         ))}
       </nav>
 
       <section className="board">
+        <div className="period">
+          <button aria-label="Earlier" disabled={offset >= maxOffset} onClick={() => move(1)}>
+            ‹
+          </button>
+          <span title={period.dates}>{period.label}</span>
+          <button aria-label="Later" disabled={offset === 0} onClick={() => move(-1)}>
+            ›
+          </button>
+          {board.lines > 0 && (
+            <span className="bingo-chip" title={`${board.lines} full line${board.lines > 1 ? "s" : ""}`}>
+              BINGO{board.lines > 1 ? ` ×${board.lines}` : "!"}
+            </span>
+          )}
+          {board.id === "muscles" && board.filled === board.total && <span className="bingo-chip">FULL BODY!</span>}
+        </div>
         <h1 className="title">
           My {board.title.toLowerCase()}: <em>{board.filled}/{board.total}</em>
         </h1>
         <p className="sub">{board.subtitle}</p>
-        <div className="bar">
-          <i style={{ width: `${(board.filled / board.total) * 100}%` }} />
-        </div>
-
-        {board.lines > 0 && (
-          <div className="bingo-banner">
-            BINGO{board.lines > 1 ? ` ×${board.lines}` : ""}! {board.lines} full line{board.lines > 1 ? "s" : ""}
-          </div>
-        )}
-        {board.id === "muscles" && board.filled === board.total && (
-          <div className="bingo-banner">FULL BODY BINGO!</div>
-        )}
 
         <div className={`grid g-${board.id}`} style={{ gridTemplateColumns: `repeat(${board.cols}, 1fr)` }}>
           {board.squares.map((s, i) => (
@@ -243,6 +221,9 @@ export default function BingoApp({
           <a className="cta" href="/api/auth/login">
             Connect your Hevy to play
           </a>
+        )}
+        {mode === "live" && (
+          <p className="fine">✓ Synced {data.workouts.length} workouts from Hevy</p>
         )}
         <p className="fine">
           Gym Bingo is an independent companion app. Not operated, sponsored or endorsed by Hevy.{" "}
