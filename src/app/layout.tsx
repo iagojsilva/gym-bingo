@@ -1,5 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+
+// Tile labels (1–20, A–Z, 12am, muscles) and the score: Lilita One (OFL, see assets/fonts), also on share cards.
+const numbers = localFont({
+  src: "../../assets/fonts/LilitaOne-Regular.ttf",
+  variable: "--font-num",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Gym Bingo · your Hevy training as a bingo card",
@@ -15,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" className={numbers.variable}>
       <body>{children}</body>
     </html>
   );

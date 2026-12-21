@@ -18,10 +18,13 @@ const GAP = 14;
 // Fonts (licenses in assets/fonts). Passing any font drops next/og's built-in Geist, so it's
 // passed again for the text; the BINGO stamps are hand drawn in a thick marker.
 const STAMP_FONT = "Permanent Marker";
-let fonts: Promise<[Buffer, Buffer]> | null = null;
-function loadFonts(): Promise<[Buffer, Buffer]> {
+// Tile labels (1–20, A–Z, 12am, muscles) and the score: Lilita One, chunky and rounded like the tiles.
+const NUM_FONT = "Numbers";
+const NUM_FILE = "LilitaOne-Regular.ttf";
+let fonts: Promise<[Buffer, Buffer, Buffer]> | null = null;
+function loadFonts(): Promise<[Buffer, Buffer, Buffer]> {
   const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
-  fonts ??= Promise.all([font("Geist-Regular.ttf"), font("PermanentMarker-Regular.ttf")]);
+  fonts ??= Promise.all([font("Geist-Regular.ttf"), font("PermanentMarker-Regular.ttf"), font(NUM_FILE)]);
   return fonts;
 }
 
@@ -84,9 +87,9 @@ export async function GET(request: Request) {
   const inner = W - PAD * 2;
   const size = Math.floor((inner - (names && b === "az" ? 12 : GAP) * (meta.cols - 1)) / meta.cols);
   const cellH = b === "muscles" ? 120 : b === "az" ? (names ? 118 : 108) : size;
-  const fontSize = b === "muscles" ? 30 : b === "clock" ? 40 : b === "az" ? 54 : 64;
+  const fontSize = b === "muscles" ? 38 : b === "clock" ? 40 : b === "az" ? 54 : 64;
   // With tile text, the label sits top-left and is a bit smaller.
-  const labelSize = { reps: 54, az: 44, muscles: 30, clock: 38 }[b];
+  const labelSize = { reps: 54, az: 44, muscles: 36, clock: 38 }[b];
   const gap = names && b === "az" ? 12 : GAP;
 
   // Called lines ("l": line indexes), stamped BINGO. Only lines whose squares are all filled count.
@@ -116,7 +119,7 @@ export async function GET(request: Request) {
   // A playful one-liner picked from the card itself, e.g. "Q is ghosting you."
   const tagline = verdict(b, s);
 
-  const [geist, marker] = await loadFonts();
+  const [geist, marker, numbers] = await loadFonts();
 
   return new ImageResponse(
     (
@@ -168,7 +171,7 @@ export async function GET(request: Request) {
             {/* A little smaller next to the picture, so long titles keep clear of the count. */}
             <div style={{ fontSize: pic ? 66 : 76, fontWeight: 900, lineHeight: 1 }}>{`My ${meta.title}`}</div>
           </div>
-          <div style={{ fontSize: 76, fontWeight: 900, lineHeight: 1, color: "#c6f432" }}>
+          <div style={{ fontFamily: NUM_FONT, fontSize: 76, lineHeight: 1, color: "#c6f432" }}>
             {`${filled}/${total}`}
           </div>
         </div>
@@ -189,8 +192,9 @@ export async function GET(request: Request) {
                   alignItems: names ? "flex-start" : "center",
                   justifyContent: names ? "flex-start" : "center",
                   padding: names ? (b === "az" ? "10px 14px" : "14px 16px") : 0,
+                  // Labels (numbers, letters, hours, muscles) in the number font; the small text under them stays Geist.
+                  fontFamily: NUM_FONT,
                   fontSize: names ? labelSize : fontSize,
-                  fontWeight: 900,
                   background: done ? "rgba(255,255,255,0.24)" : "rgba(30,8,60,0.22)",
                   border: inCalled.has(i)
                     ? "4px solid #c6f432"
@@ -218,6 +222,7 @@ export async function GET(request: Request) {
                       ...(b === "az"
                         ? { fontSize: 20, whiteSpace: "nowrap", textOverflow: "ellipsis" }
                         : { fontSize: nameFont(done ? names[i] : ghostStatus(b, label)), wordBreak: "break-word" }),
+                      fontFamily: "Geist",
                       fontWeight: 700,
                       lineHeight: 1.2,
                       maxHeight: 54,
@@ -316,6 +321,7 @@ export async function GET(request: Request) {
       fonts: [
         { name: "Geist", data: geist, style: "normal", weight: 400 },
         { name: STAMP_FONT, data: marker, style: "normal", weight: 400 },
+        { name: NUM_FONT, data: numbers, style: "normal", weight: 400 },
       ],
       // A card with a face on it is personal: browsers may keep it, shared caches (the CDN) may not.
       headers: { "Cache-Control": `${pic ? "private" : "public"}, max-age=86400, immutable` },

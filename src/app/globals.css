@@ -102,7 +102,7 @@ a { color: inherit; }
 /* board */
 .board { margin-top: 16px; }
 .title { margin-top: 8px; font-size: 32px; line-height: 1.02; font-weight: 900; letter-spacing: -.02em; }
-.title em { font-style: normal; color: var(--lime); }
+.title em { font-style: normal; color: var(--lime); font-family: var(--font-num), var(--font); font-weight: 400; letter-spacing: 0; }
 .sub { margin-top: 6px; color: var(--soft); font-size: 13.5px; line-height: 1.4; }
 
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
@@ -167,6 +167,10 @@ a { color: inherit; }
 .g-clock .sq .lbl { font-size: 14px; }
 .g-clock .sq .tile-sub { font-size: 10px; }
 .g-muscles .sq .lbl { font-size: 15px; }
+/* Tile labels (numbers, letters, hours, muscles) in the chunky number font. */
+.grid .sq .lbl { font-family: var(--font-num), var(--font); font-weight: 400; font-size: 23px; letter-spacing: .01em; }
+.grid.g-muscles .sq .lbl { font-size: 18px; }
+.grid.g-clock .sq .lbl { font-size: 14.5px; letter-spacing: 0; }
 
 .note {
   margin-top: 14px; background: var(--shade); border-radius: 16px; padding: 13px 15px; font-size: 15px; line-height: 1.45;
