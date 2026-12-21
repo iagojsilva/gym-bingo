@@ -15,7 +15,7 @@ import {
   type RangeKind,
 } from "@/lib/bingo.ts";
 import type { BingoData } from "@/lib/types.ts";
-import { confetti, popSound } from "@/lib/celebrate.ts";
+import { celebrate } from "@/lib/celebrate.ts";
 import { preloadCard, shareCard } from "@/lib/shareCard.ts";
 
 // Called lines are remembered per user, board and period in this browser.
@@ -98,9 +98,9 @@ export default function BingoApp({
     const next = [...new Set([...claimed, ...ready])];
     if (persist) saveClaimed(claimKey, next);
     setClaimedMap((m) => ({ ...m, [claimKey]: next }));
-    popSound();
-    confetti();
-    // Halfway through the confetti, invite them to share the board they just completed.
+    // One burst per line called (BINGO ×4 pops four times).
+    const lastBurst = celebrate(ready.length);
+    // Halfway through the last burst, invite them to share the board they just completed.
     // In the demo the button also works with no line ready, just to try the celebration.
     const practice = ready.length === 0;
     const title = practice ? "BINGO!" : fullCard ? "Full card!" : `BINGO${ready.length > 1 ? ` ×${ready.length}` : "!"}`;
@@ -111,7 +111,7 @@ export default function BingoApp({
         : `${ready.length} new line${ready.length > 1 ? "s" : ""} on your ${board.title}, ${period.phrase}.`;
     const snapshot = { title, text: `${what} Show it off?`, card: cardUrl(board), board };
     preloadCard(snapshot.card).catch(() => {});
-    window.setTimeout(() => setInvite(snapshot), 1100);
+    window.setTimeout(() => setInvite(snapshot), lastBurst + 1100);
   }
   const sq = selected != null ? board.squares[selected] : null;
   const initial = (mode === "demo" ? "demo" : data.user.username).slice(0, 1).toUpperCase();

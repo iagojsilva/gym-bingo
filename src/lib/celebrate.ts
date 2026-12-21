@@ -20,7 +20,8 @@ interface Piece {
   color: string;
 }
 
-export function confetti(): void {
+/** One burst. `at` is the horizontal origin as a fraction of the screen width (default: middle). */
+export function confetti({ at = 0.5 }: { at?: number } = {}): void {
   if (typeof window === "undefined") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -49,7 +50,7 @@ export function confetti(): void {
   ctx.scale(dpr, dpr);
 
   const k = H / 800; // scale speeds to the screen height
-  const originX = W / 2;
+  const originX = W * at;
   const originY = H * 0.62;
   const pieces: Piece[] = Array.from({ length: 170 }, () => {
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.5; // mostly upwards, fanned out
@@ -103,6 +104,23 @@ export function confetti(): void {
     else canvas.remove();
   }
   requestAnimationFrame(frame);
+}
+
+/**
+ * One pop and confetti burst per line called, a beat apart, as if BINGO were hit that many times.
+ * Each burst starts a little left or right of the middle. Returns when the last burst starts (ms).
+ */
+export function celebrate(times: number): number {
+  const n = Math.max(1, Math.min(times, 6)); // up to 6 bursts keeps phones smooth
+  const GAP = 380;
+  for (let i = 0; i < n; i++) {
+    const at = i === 0 ? 0.5 : 0.5 + (Math.random() - 0.5) * 0.3;
+    window.setTimeout(() => {
+      popSound();
+      confetti({ at });
+    }, i * GAP);
+  }
+  return (n - 1) * GAP;
 }
 
 let audio: AudioContext | null = null;
