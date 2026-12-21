@@ -128,6 +128,20 @@ a { color: inherit; }
 @keyframes blink { 50% { outline-color: rgba(198, 244, 50, .12); } }
 .sq.line { box-shadow: inset 0 0 0 2px var(--lime), 0 0 14px rgba(198, 244, 50, .45); }
 .sq.sel { outline: 3px solid #fff; outline-offset: 1px; }
+/* Feedback: lift and brighten on hover (mouse only), press down on tap/click, ring for keyboard focus. */
+.sq { transition: transform .12s ease-out, filter .12s ease-out, box-shadow .12s ease-out; }
+@media (hover: hover) {
+  .sq:hover { transform: translateY(-2px); filter: brightness(1.18); }
+}
+.sq:active { transform: scale(.93); filter: brightness(1.3); transition-duration: .05s; }
+.sq:focus-visible:not(.sel) { outline: 3px solid rgba(255, 255, 255, .7); outline-offset: 1px; }
+.sq.sel { animation: pop .35s ease-out backwards, picked .25s ease-out; }
+@keyframes picked { 40% { transform: scale(1.06); } }
+.sq.ready.sel { animation: pop .35s ease-out backwards, picked .25s ease-out, blink 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sq.sel, .sq.ready.sel { animation: none; }
+  .sq, .sq:hover, .sq:active { transform: none; transition: none; }
+}
 .g-reps .sq, .g-clock .sq { aspect-ratio: 1 / 1; min-height: 0; }
 .g-reps .sq, .g-clock .sq { padding: 6px; }
 .g-reps .sq .tile-sub { font-size: 9px; letter-spacing: -.01em; }
