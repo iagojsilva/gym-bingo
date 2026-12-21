@@ -119,7 +119,10 @@ export default function BingoApp({
   }
 
   function cardUrl(b: Board) {
-    return `/api/card?${new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label })}`;
+    const q = new URLSearchParams({ b: b.id, s: encodeBoard(b), r: period.label });
+    // Rep Bingo cards also show the exercise under each stamped number.
+    if (b.id === "reps") q.set("n", b.squares.map((sq) => (sq.done ? (sq.sub ?? "") : "").replace(/\|/g, "/")).join("|"));
+    return `/api/card?${q}`;
   }
 
   async function share(b: Board) {

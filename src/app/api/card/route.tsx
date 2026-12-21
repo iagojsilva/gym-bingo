@@ -1,13 +1,19 @@
 import { ImageResponse } from "next/og";
 import { BOARD_META, isBoardId } from "@/lib/bingo.ts";
 
-// Share card. It only receives which squares are filled (a string of 0s and 1s),
-// never workout data, so the image can't leak anything beyond the board itself.
+// Share card. It receives which squares are filled (a string of 0s and 1s) and, for Rep Bingo,
+// the short exercise name under each stamped number. No dates, weights or other workout data.
 
 const W = 1080;
 const H = 1350;
 const PAD = 60;
 const GAP = 14;
+
+/** Shrink names with one long word (e.g. "Desenvolvimento") so they fit the tile width. */
+function nameFont(name: string): number {
+  const longest = Math.max(0, ...name.split(/\s+/).map((w) => w.length));
+  return longest > 12 ? Math.max(16, Math.floor((22 * 12) / longest)) : 22;
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -21,6 +27,17 @@ export async function GET(request: Request) {
   if (s.length !== meta.labels.length || !/^[01]+$/.test(s)) {
     return new Response("Bad board state", { status: 400 });
   }
+
+  // Optional exercise names, one per square, "|"-separated (Rep Bingo only).
+  const rawNames = b === "reps" ? url.searchParams.get("n") : null;
+  const nameParts = rawNames?.split("|") ?? [];
+  const names =
+    nameParts.length === meta.labels.length
+      ? nameParts.map((n, i) => {
+          const clean = s[i] === "1" ? n.replace(/[\u0000-\u001f\u007f<>]/g, "").trim() : "";
+          return clean.length > 26 ? `${clean.slice(0, 25).trimEnd()}…` : clean;
+        })
+      : null;
 
   const filled = [...s].filter((c) => c === "1").length;
   const total = meta.labels.length;
@@ -88,9 +105,11 @@ export async function GET(request: Request) {
                   height: cellH,
                   borderRadius: 22,
                   display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize,
+                  flexDirection: names ? "column" : "row",
+                  alignItems: names ? "flex-start" : "center",
+                  justifyContent: names ? "flex-start" : "center",
+                  padding: names ? "14px 16px" : 0,
+                  fontSize: names ? 54 : fontSize,
                   fontWeight: 900,
                   background: done ? "rgba(255,255,255,0.24)" : "rgba(30,8,60,0.22)",
                   border: done ? "4px solid rgba(255,255,255,0)" : "4px dashed #c6f432",
@@ -98,7 +117,25 @@ export async function GET(request: Request) {
                   position: "relative",
                 }}
               >
-                <div style={{ display: "flex", position: "relative" }}>{label}</div>
+                <div style={{ display: "flex", position: "relative", lineHeight: 1 }}>{label}</div>
+                {names && (
+                  <div
+                    style={{
+                      display: "flex",
+                      width: size - 40,
+                      marginTop: 10,
+                      fontSize: nameFont(done ? names[i] : "ghosted"),
+                      wordBreak: "break-word",
+                      fontWeight: 700,
+                      lineHeight: 1.2,
+                      maxHeight: 54,
+                      overflow: "hidden",
+                      opacity: done ? 0.88 : 1,
+                    }}
+                  >
+                    {done ? names[i] : "ghosted"}
+                  </div>
+                )}
               </div>
             );
           })}
